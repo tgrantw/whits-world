@@ -165,6 +165,13 @@ const ShowcaseArt: React.FC<{ id: GameId }> = ({ id }) => {
           <ZooExhibitAnimalSvg animal="elephant" size={32} />
         </View>
       );
+    case 'zoo-band':
+      return (
+        <View style={styles.artRow}>
+          <ZooExhibitAnimalSvg animal="monkey" size={32} />
+          <ZooExhibitAnimalSvg animal="elephant" size={32} />
+        </View>
+      );
     case 'jungle-music':
     default:
       return (
@@ -276,7 +283,7 @@ export const PaywallModal: React.FC = () => {
       {
         icon: 'music',
         label: 'Music & Play',
-        active: Boolean((bg['jungle-music'] || 0) + (bg['bubble-pop'] || 0) + (bg['ball-pass'] || 0) + (bg['jungle-picnic'] || 0) + (bg['arctic-catch'] || 0) + (bg['zoo-playground'] || 0) > 0),
+        active: Boolean((bg['zoo-band'] || 0) + (bg['jungle-music'] || 0) + (bg['bubble-pop'] || 0) + (bg['ball-pass'] || 0) + (bg['jungle-picnic'] || 0) + (bg['arctic-catch'] || 0) + (bg['zoo-playground'] || 0) > 0),
       },
     ];
   }, [parentStats.byGame]);

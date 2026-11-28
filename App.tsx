@@ -24,6 +24,7 @@ import { LineMatchGame } from './src/games/LineMatchGame';
 import { ShapeSorterGame } from './src/games/ShapeSorterGame';
 import { SizeSorterGame } from './src/games/SizeSorterGame';
 import { TraceTrailGame } from './src/games/TraceTrailGame';
+import { ZooBandGame } from './src/games/ZooBandGame';
 import { ZooColoringGame } from './src/games/ZooColoringGame';
 import { ZooPlaygroundGame } from './src/games/ZooPlaygroundGame';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -66,6 +67,8 @@ const RootNavigator: React.FC = () => {
         return <BabyMatchGame />;
       case 'jungle-music':
         return <JungleMusicGame />;
+      case 'zoo-band':
+        return <ZooBandGame />;
       case 'arctic-catch':
         return <ArcticCatchGame />;
       case 'jungle-picnic':

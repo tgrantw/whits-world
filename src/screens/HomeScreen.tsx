@@ -532,6 +532,53 @@ const GameCardPreview: React.FC<{ id: GameId; scale?: number }> = ({
           </AnimatedZooAnimal>
         </View>
       );
+    case 'zoo-band':
+      return (
+        <View style={[styles.previewRow, { alignItems: 'flex-end', gap: s(4) }]}>
+          <AnimatedZooAnimal size={s(46)} seed={18} weight="light">
+            <ZooExhibitAnimalSvg animal="monkey" size={s(46)} />
+          </AnimatedZooAnimal>
+          <Svg width={s(52)} height={s(48)} viewBox="0 0 54 50">
+            {/* Storybook Red Drum */}
+            <Path
+              d="M 5 26 L 5 41 C 5 44.5 11.5 47 19.5 47 C 27.5 47 34 44.5 34 41 L 34 26 Z"
+              fill="#EA6B60"
+              stroke="#4A3525"
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+            <Path
+              d="M 7 32 L 13 42 L 19.5 32 L 26 42 L 32 32"
+              fill="none"
+              stroke="#FFF4D1"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <Ellipse cx="19.5" cy="26" rx="14.5" ry="4.8" fill="#FFF7E2" stroke="#4A3525" strokeWidth="2.5" />
+            {/* Golden Trumpet peeking behind */}
+            <Path
+              d="M 24 16 L 40 16 L 49 8 L 49 24 L 40 16"
+              fill="#FFD24C"
+              stroke="#4A3525"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {/* Floating Music Note */}
+            <Path
+              d="M 15 16 L 15 5 L 25 3 L 25 14"
+              stroke="#4CA4E3"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+            <Circle cx="12.5" cy="16.5" r="2.8" fill="#4CA4E3" />
+            <Circle cx="22.5" cy="14.5" r="2.8" fill="#4CA4E3" />
+          </Svg>
+        </View>
+      );
     case 'jungle-music':
       return (
         <View style={styles.previewStack}>

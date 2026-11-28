@@ -128,6 +128,7 @@ class SoundEngine {
   private speechToken = 0;
   private pendingVoiceDecodes = 0;
   private voiceChain: Promise<void> = Promise.resolve();
+  private noiseBuffer: AudioBuffer | null = null;
 
   constructor() {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -355,6 +356,408 @@ class SoundEngine {
     this.playTone(freq, 0, 0.34, 0.18, 'triangle');
     this.playTone(freq * 2, 0, 0.18, 0.06, 'sine');
     this.playTone(freq * 3, 0, 0.09, 0.025, 'sine');
+  }
+
+  private getNoiseBuffer(ctx: AudioCtx): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.6);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buf;
+    return buf;
+  }
+
+  private playFilteredNoise(
+    ctx: AudioCtx,
+    startTime: number,
+    duration: number,
+    volume: number,
+    filterType: BiquadFilterType,
+    freq: number,
+    q = 1.2
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freq, startTime);
+    filter.Q.setValueAtTime(q, startTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    src.start(startTime);
+    src.stop(startTime + duration + 0.02);
+  }
+
+  /** Warm storybook grand piano note with gentle felt-hammer attack and harmonic decay */
+  public playPianoNote(freq: number, startOffset = 0): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + startOffset;
+
+    const partials: [OscillatorType, number, number, number][] = [
+      ['triangle', 1, 0.2, 0.65],
+      ['sine', 2, 0.085, 0.42],
+      ['sine', 3, 0.035, 0.24],
+    ];
+    for (const [type, mult, vol, dur] of partials) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq * mult, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+    // Subtle wooden piano hammer knock
+    this.playFilteredNoise(ctx, now, 0.024, 0.045, 'bandpass', Math.min(2800, freq * 3.5), 1.8);
+  }
+
+  /** Synthesized Zoo Band drum kit & hand-percussion voices */
+  public playDrum(
+    part: 'kick' | 'snare' | 'hihat' | 'tomHigh' | 'tomLow' | 'crash' | 'bongo' | 'cowbell',
+    volumeScale = 1
+  ): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = Math.max(0.2, Math.min(1.2, volumeScale));
+
+    switch (part) {
+      case 'kick': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(148, now);
+        osc.frequency.exponentialRampToValueAtTime(44, now + 0.16);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.32 * v, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+        break;
+      }
+      case 'snare': {
+        this.playFilteredNoise(ctx, now, 0.17, 0.22 * v, 'highpass', 1400, 0.8);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(205, now);
+        osc.frequency.exponentialRampToValueAtTime(118, now + 0.09);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18 * v, now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+        break;
+      }
+      case 'hihat': {
+        this.playFilteredNoise(ctx, now, 0.075, 0.14 * v, 'highpass', 6200, 1.4);
+        break;
+      }
+      case 'crash': {
+        this.playFilteredNoise(ctx, now, 0.48, 0.2 * v, 'highpass', 4200, 0.7);
+        this.playFilteredNoise(ctx, now, 0.34, 0.11 * v, 'bandpass', 7600, 1.8);
+        break;
+      }
+      case 'tomHigh': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(265, now);
+        osc.frequency.exponentialRampToValueAtTime(145, now + 0.18);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.24 * v, now + 0.007);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+        break;
+      }
+      case 'tomLow': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(175, now);
+        osc.frequency.exponentialRampToValueAtTime(92, now + 0.21);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.26 * v, now + 0.007);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+        break;
+      }
+      case 'bongo': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.11);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22 * v, now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+        this.playFilteredNoise(ctx, now, 0.025, 0.07 * v, 'bandpass', 1800, 2);
+        break;
+      }
+      case 'cowbell': {
+        const freqs = [545, 815];
+        for (const f of freqs) {
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(f, now);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(700, now);
+          filter.Q.setValueAtTime(2.2, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.09 * v, now + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        }
+        break;
+      }
+    }
+  }
+
+  /** Plucked acoustic guitar / ukulele string with bright lowpass pluck envelope */
+  public playGuitarNote(freq: number, startOffset = 0): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + startOffset;
+
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(3400, freq * 7), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(520, freq * 1.9), now + 0.32);
+    filter.Q.setValueAtTime(1.5, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.72);
+
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.32, now);
+
+    osc.connect(filter);
+    osc2.connect(subGain);
+    subGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + 0.75);
+    osc2.stop(now + 0.75);
+  }
+
+  /** Joyful strummed guitar chord across multiple strings */
+  public playGuitarStrum(freqs: number[]): void {
+    freqs.forEach((f, i) => {
+      this.playGuitarNote(f, i * 0.032);
+    });
+  }
+
+  /** Cheerful brassy trumpet note with dynamic horn swell and playful vibrato */
+  public playTrumpetNote(freq: number, startOffset = 0): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + startOffset;
+
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(5.6, now);
+    lfoGain.gain.setValueAtTime(freq * 0.012, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(480, now);
+    filter.frequency.linearRampToValueAtTime(Math.min(2800, freq * 4.2), now + 0.07);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(950, freq * 2.2), now + 0.42);
+    filter.Q.setValueAtTime(2.4, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.15, now + 0.045);
+    gain.gain.setValueAtTime(0.14, now + 0.24);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.48);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.5);
+    lfo.stop(now + 0.5);
+  }
+
+  /** Woody resonant marimba bar with bright mallet transient */
+  public playMarimbaNote(freq: number, startOffset = 0): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + startOffset;
+
+    // Warm hollow fundamental
+    const fund = ctx.createOscillator();
+    const fundGain = ctx.createGain();
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(freq, now);
+    fundGain.gain.setValueAtTime(0.001, now);
+    fundGain.gain.linearRampToValueAtTime(0.24, now + 0.006);
+    fundGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.46);
+    fund.connect(fundGain);
+    fundGain.connect(ctx.destination);
+    fund.start(now);
+    fund.stop(now + 0.48);
+
+    // Classic marimba 4x wooden overtone click
+    const over = ctx.createOscillator();
+    const overGain = ctx.createGain();
+    over.type = 'triangle';
+    over.frequency.setValueAtTime(freq * 4, now);
+    overGain.gain.setValueAtTime(0.001, now);
+    overGain.gain.linearRampToValueAtTime(0.075, now + 0.004);
+    overGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
+    over.connect(overGain);
+    overGain.connect(ctx.destination);
+    over.start(now);
+    over.stop(now + 0.1);
+  }
+
+  /** Playful toddler toy & sound-effect instruments for Zoo Band */
+  public playToySound(
+    kind: 'shaker' | 'bell' | 'whistle' | 'accordion' | 'boing' | 'harp'
+  ): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    switch (kind) {
+      case 'shaker':
+        this.playFilteredNoise(ctx, now, 0.09, 0.18, 'bandpass', 5200, 1.5);
+        this.playFilteredNoise(ctx, now + 0.095, 0.085, 0.14, 'bandpass', 5800, 1.5);
+        break;
+      case 'bell': {
+        const partials: [number, number, number][] = [
+          [1046.5, 0.16, 0.65],
+          [2888, 0.065, 0.34],
+          [4186, 0.03, 0.2],
+        ];
+        for (const [f, vol, dur] of partials) {
+          this.playTone(f, 0, dur, vol, 'sine');
+        }
+        break;
+      }
+      case 'whistle': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1240, now + 0.22);
+        osc.frequency.exponentialRampToValueAtTime(720, now + 0.44);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.02);
+        gain.gain.setValueAtTime(0.15, now + 0.34);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.48);
+        break;
+      }
+      case 'accordion': {
+        const chord = [392.0, 493.88, 587.33]; // G major cheerful squeeze
+        for (const f of chord) {
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, now);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1400, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.065, now + 0.06);
+          gain.gain.setValueAtTime(0.06, now + 0.32);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.5);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.52);
+        }
+        break;
+      }
+      case 'boing':
+        this.playBoing();
+        break;
+      case 'harp': {
+        const run = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1318.5];
+        run.forEach((f, idx) => {
+          this.playPianoNote(f, idx * 0.055);
+        });
+        break;
+      }
+    }
+  }
+
+  /** Joyful full-band celebration jam chord when tapping Dance Party! */
+  public playBandFanfare(): void {
+    this.playDrum('kick', 0.9);
+    this.playDrum('crash', 0.7);
+    this.playGuitarStrum([261.63, 329.63, 392.0, 523.25]);
+    this.playTrumpetNote(523.25, 0.06);
+    this.playTrumpetNote(659.25, 0.16);
+    this.playTrumpetNote(783.99, 0.26);
+    this.playTrumpetNote(1046.5, 0.36);
   }
 
   /** Soft bouncy soccer kick thump + cheerful whoosh */

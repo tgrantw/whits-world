@@ -290,7 +290,7 @@ const XylophoneBarButton: React.FC<XylophoneBarButtonProps> = ({
 };
 
 /**
- * Zoo Band Jungle Xylophone (Paid Tier):
+ * Zoo Xylophone (Paid Tier):
  * - 3 Beloved Follow-the-Light Nursery Melodies (Twinkle Twinkle, Row Your Boat, Little Lamb)
  *   plus open-ended Free Jam creative mode!
  * - Tappable living animal musicians perched on every bar (custom animal voices + chord + sticker!)

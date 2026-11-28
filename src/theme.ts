@@ -23,7 +23,8 @@ export type GameId =
   | 'number-line-match'
   | 'letter-line-match'
   | 'trace-trail'
-  | 'zoo-playground';
+  | 'zoo-playground'
+  | 'zoo-band';
 
 export interface GameMeta {
   id: GameId;
@@ -124,8 +125,8 @@ export const COLORS = {
 };
 
 /**
- * 19 Total Zoo Games:
- * - 7 Signature Forever-Free Starter Games (spanning Learn, Puzzles & Play/Sandbox)
+ * 20 Total Zoo Games:
+ * - 8 Signature Forever-Free Starter Games (spanning Learn, Puzzles & Play/Sandbox)
  * - 12 Full Zoo Pack Games ($4.99 one-time unlock, each offering 1 Free Sample Round per day!)
  * Interleaved thoughtfully so top rows highlight both Free favorites and Daily Free Try showcases.
  */
@@ -155,6 +156,19 @@ export const GAMES: GameMeta[] = [
     plaqueBorder: '#3B7A3E',
     accent: '#489A4B',
     leafTint: '#599852',
+  },
+  {
+    id: 'zoo-band',
+    title: 'Zoo Band',
+    subtitle: 'Play real instruments!',
+    benefit: 'Free-play piano, drums, guitar, trumpet, marimba & sound toys',
+    category: 'action',
+    isFree: true,
+    plaqueBg: '#FFD9B3',
+    plaqueInner: '#FFF8F0',
+    plaqueBorder: '#B85A24',
+    accent: '#DF7238',
+    leafTint: '#E8A530',
   },
   {
     id: 'trace-trail',
@@ -197,9 +211,9 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'jungle-music',
-    title: 'Zoo Band',
-    subtitle: 'Jungle xylophone!',
-    benefit: 'Nursery melodies & rhythm play',
+    title: 'Zoo Xylophone',
+    subtitle: 'Play rainbow songs!',
+    benefit: 'Guided nursery melodies & rainbow xylophone',
     category: 'action',
     isFree: false,
     plaqueBg: '#F7DF95',

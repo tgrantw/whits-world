@@ -305,6 +305,13 @@ BUBBLE_AND_ACTION_PHRASES = [
     "Sunshine!",
     "Awesome tracing!",
     "Follow the star!",
+    "Zoo Band!",
+    "Piano!",
+    "Drums!",
+    "Guitar!",
+    "Trumpet!",
+    "Marimba!",
+    "Silly toys!",
 ]
 
 
@@ -324,6 +331,7 @@ WHIT_EXCITED_OVERRIDES: dict[str, str] = {
     "Picture saved!": "Yay! Picture saved!",
     "Zoo photo saved!": "Yay! Zoo photo saved!",
     "Zoo Playground!": "Yay! Zoo Playground!",
+    "Zoo Band!": "Yay! Zoo Band!",
     "Golden Fish!": "Whoa! Golden fish!",
 }
 
