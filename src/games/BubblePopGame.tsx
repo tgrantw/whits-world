@@ -567,6 +567,88 @@ const FloatingBubble: React.FC<FloatingBubbleProps> = ({
 };
 
 /**
+ * Ensures the aquarium board NEVER strands the player without a poppable target animal bubble.
+ * Counts only active (unpopped, non-mini) bubbles that can actually advance the round progress.
+ */
+function ensurePlayableTarget(
+  list: BubbleItem[],
+  difficulty: Difficulty,
+  targetAnimal: ExhibitAnimalKind,
+  poppingUids: Set<string>,
+  neededRemaining: number
+): BubbleItem[] {
+  if (neededRemaining <= 0) return list;
+
+  const isPlayableMatch = (b: BubbleItem) =>
+    b.special !== 'mini' &&
+    !poppingUids.has(b.uid) &&
+    (difficulty === 1 || b.animal === targetAnimal || b.special === 'rainbow' || b.special === 'golden');
+
+  if (list.some(isPlayableMatch)) {
+    return list;
+  }
+
+  const slots = difficulty === 3 ? BUBBLE_SLOTS_8 : BUBBLE_SLOTS_6;
+  const occupiedSlots = new Set(list.map((b) => b.slotIndex));
+  const freeSlotIdx = slots.findIndex((_, idx) => !occupiedSlots.has(idx));
+  const pal = BUBBLE_PALETTES[Math.floor(Math.random() * BUBBLE_PALETTES.length)];
+
+  if (freeSlotIdx !== -1) {
+    const slot = slots[freeSlotIdx];
+    return [
+      ...list,
+      {
+        uid: `b-guard-${freeSlotIdx}-${Date.now()}-${Math.random()}`,
+        slotIndex: freeSlotIdx,
+        animal: targetAnimal,
+        xPct: slot.xPct,
+        yPct: slot.yPct,
+        tint: pal.tint,
+        rimTint: pal.rimTint,
+        phase: freeSlotIdx * 320,
+        special: 'normal',
+      },
+    ];
+  }
+
+  // All slots currently hold non-target bubbles (e.g. Rainbow bubble split into minis on the open slot):
+  // smoothly replace one unpopped non-target bubble with a fresh targetAnimal bubble!
+  const replaceIdx = list.findIndex(
+    (b) => b.special === 'normal' && !poppingUids.has(b.uid) && b.animal !== targetAnimal
+  );
+  if (replaceIdx !== -1) {
+    const old = list[replaceIdx];
+    const next = [...list];
+    next[replaceIdx] = {
+      ...old,
+      uid: `b-guard-swap-${old.slotIndex}-${Date.now()}-${Math.random()}`,
+      animal: targetAnimal,
+      tint: pal.tint,
+      rimTint: pal.rimTint,
+      special: 'normal',
+    };
+    return next;
+  }
+
+  // Fallback: spawn directly in slot 0 so a target bubble is guaranteed to exist
+  const fallbackSlot = slots[0];
+  return [
+    ...list,
+    {
+      uid: `b-guard-fb-${Date.now()}-${Math.random()}`,
+      slotIndex: 0,
+      animal: targetAnimal,
+      xPct: fallbackSlot.xPct,
+      yPct: fallbackSlot.yPct,
+      tint: pal.tint,
+      rimTint: pal.rimTint,
+      phase: 0,
+      special: 'normal',
+    },
+  ];
+}
+
+/**
  * Bubble Pop Aquarium (Free Tier):
  * Tap shimmering rainbow watercolor bubbles floating in Whit's living Zoo Aquarium!
  * Includes Giant Rainbow Surprise Bubbles (split into 3 poppable mini-bubbles!)
@@ -580,28 +662,46 @@ export const BubblePopGame: React.FC = () => {
   const [roundIdx, setRoundIdx] = useState(0);
   const [targetAnimal, setTargetAnimal] = useState<ExhibitAnimalKind>('whale');
   const [poppedCount, setPoppedCount] = useState(0);
-  const [goldenBonusAwarded, setGoldenBonusAwarded] = useState(false);
   const [bubbles, setBubbles] = useState<BubbleItem[]>(() =>
     buildBubbles(2, 'whale', 0)
   );
   const [hintActive, setHintActive] = useState(false);
   const [won, setWon] = useState(false);
 
+  // Atomic live refs prevent rapid double-tap lost counts, popping-fade races, and stale round timers
+  const poppedCountRef = useRef(0);
+  const goldenAwardedRef = useRef(false);
+  const poppingUidsRef = useRef<Set<string>>(new Set());
+  const roundGenRef = useRef(0);
+  const pendingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
   const goalCount = difficulty === 1 ? 5 : difficulty === 2 ? 6 : 7;
   const speedMs = difficulty === 1 ? 2600 : difficulty === 2 ? 2000 : 1450;
 
+  const clearPendingTimers = useCallback(() => {
+    pendingTimersRef.current.forEach((t) => clearTimeout(t));
+    pendingTimersRef.current.clear();
+  }, []);
+
+  useEffect(() => () => clearPendingTimers(), [clearPendingTimers]);
+
   const startRound = useCallback(
     (nextRound: number, nextDiff: Difficulty = difficulty) => {
+      clearPendingTimers();
+      roundGenRef.current += 1;
+      poppingUidsRef.current.clear();
+      poppedCountRef.current = 0;
+      goldenAwardedRef.current = false;
+
       const nextTarget = SEA_FRIENDS[nextRound % SEA_FRIENDS.length];
       setRoundIdx(nextRound);
       setTargetAnimal(nextTarget);
       setPoppedCount(0);
-      setGoldenBonusAwarded(false);
       setBubbles(buildBubbles(nextDiff, nextTarget, nextRound));
       setHintActive(false);
       setWon(false);
     },
-    [difficulty]
+    [clearPendingTimers, difficulty]
   );
 
   const handleDifficultyChange = useCallback(
@@ -622,6 +722,35 @@ export const BubblePopGame: React.FC = () => {
       return () => clearTimeout(t);
     }
   }, [poppedCount, goalCount, won, addStar]);
+
+  // Safety invariant guard: if the round is still active and zero unpopped matching bubbles exist,
+  // immediately guarantee a fresh targetAnimal bubble appears so soft-locks are impossible.
+  useEffect(() => {
+    if (won || poppedCount >= goalCount) return;
+    const hasPlayable = bubbles.some(
+      (b) =>
+        b.special !== 'mini' &&
+        !poppingUidsRef.current.has(b.uid) &&
+        (difficulty === 1 ||
+          b.animal === targetAnimal ||
+          b.special === 'rainbow' ||
+          b.special === 'golden')
+    );
+    if (hasPlayable) return;
+
+    const t = setTimeout(() => {
+      setBubbles((prev) =>
+        ensurePlayableTarget(
+          prev,
+          difficulty,
+          targetAnimal,
+          poppingUidsRef.current,
+          goalCount - poppedCountRef.current
+        )
+      );
+    }, 260);
+    return () => clearTimeout(t);
+  }, [bubbles, difficulty, goalCount, poppedCount, targetAnimal, won]);
 
   // Speak warm guiding prompt when a Med/Hard target animal round starts (or Easy round 0)
   useEffect(() => {
@@ -646,7 +775,7 @@ export const BubblePopGame: React.FC = () => {
 
   const handlePopBubble = useCallback(
     (bubble: BubbleItem): boolean => {
-      if (won) return false;
+      if (won || poppingUidsRef.current.has(bubble.uid)) return false;
 
       // Special Rainbow, Golden, and Mini split bubbles ALWAYS pop joyfully!
       const isSpecial = bubble.special !== 'normal';
@@ -663,9 +792,17 @@ export const BubblePopGame: React.FC = () => {
         return false;
       }
 
+      // Mark immediately as popping so concurrent taps & respawn checks never count this fading bubble
+      poppingUidsRef.current.add(bubble.uid);
+
       // Mini bubbles give joyful bonus pops without rushing the round prematurely
       const isMini = bubble.special === 'mini';
-      const nextCount = isMini ? poppedCount : poppedCount + 1;
+      const nextCount = isMini
+        ? poppedCountRef.current
+        : poppedCountRef.current + 1;
+      if (!isMini) {
+        poppedCountRef.current = nextCount;
+      }
 
       if (bubble.special === 'rainbow') {
         soundEngine.playMatch();
@@ -675,8 +812,8 @@ export const BubblePopGame: React.FC = () => {
         soundEngine.playStarCollect(4);
         soundEngine.speakWord('Golden star!');
         collectSticker(bubble.animal);
-        if (!goldenBonusAwarded) {
-          setGoldenBonusAwarded(true);
+        if (!goldenAwardedRef.current) {
+          goldenAwardedRef.current = true;
           addStar(1);
         }
       } else if (isMini) {
@@ -694,12 +831,20 @@ export const BubblePopGame: React.FC = () => {
       }
       setHintActive(false);
 
-      setTimeout(() => {
+      const capturedGen = roundGenRef.current;
+      const timer = setTimeout(() => {
+        pendingTimersRef.current.delete(timer);
+        if (roundGenRef.current !== capturedGen) return;
+
+        poppingUidsRef.current.delete(bubble.uid);
+
         setBubbles((prev) => {
           const remaining = prev.filter((item) => item.uid !== bubble.uid);
+          const liveCount = poppedCountRef.current;
+          const needed = goalCount - liveCount;
 
           // Giant Rainbow Bubble splits into 3 playful poppable mini-bubbles!
-          if (bubble.special === 'rainbow' && nextCount < goalCount) {
+          if (bubble.special === 'rainbow' && needed > 0) {
             const offsets = [
               { dx: -13, dy: -9 },
               { dx: 13, dy: -7 },
@@ -719,18 +864,90 @@ export const BubblePopGame: React.FC = () => {
                 special: 'mini',
               };
             });
-            return [...remaining, ...minis];
+            // Guarantee a playable targetAnimal bubble still exists right after the Rainbow split!
+            return ensurePlayableTarget(
+              [...remaining, ...minis],
+              difficulty,
+              targetAnimal,
+              poppingUidsRef.current,
+              needed
+            );
           }
 
-          if (isMini || nextCount >= goalCount) return remaining;
+          if (needed <= 0) return remaining;
 
-          const hasTarget = remaining.some(
-            (r) => r.special !== 'mini' && r.animal === targetAnimal
+          // When the last mini-bubble of a Rainbow split pops, refill its freed slot so the aquarium stays full!
+          if (isMini) {
+            const otherMinisInSlot = remaining.some(
+              (r) => r.special === 'mini' && r.slotIndex === bubble.slotIndex
+            );
+            const slotOccupied = remaining.some(
+              (r) => r.special !== 'mini' && r.slotIndex === bubble.slotIndex
+            );
+            if (otherMinisInSlot || slotOccupied) {
+              return ensurePlayableTarget(
+                remaining,
+                difficulty,
+                targetAnimal,
+                poppingUidsRef.current,
+                needed
+              );
+            }
+            const slots = difficulty === 3 ? BUBBLE_SLOTS_8 : BUBBLE_SLOTS_6;
+            const slot = slots[bubble.slotIndex % slots.length];
+            const pal =
+              BUBBLE_PALETTES[Math.floor(Math.random() * BUBBLE_PALETTES.length)];
+            const activeTargetCount = remaining.filter(
+              (r) =>
+                r.special !== 'mini' &&
+                !poppingUidsRef.current.has(r.uid) &&
+                (difficulty === 1 || r.animal === targetAnimal)
+            ).length;
+            const respawnAnimal =
+              difficulty === 1
+                ? SEA_FRIENDS[Math.floor(Math.random() * SEA_FRIENDS.length)]
+                : activeTargetCount < 2
+                ? targetAnimal
+                : SEA_FRIENDS.filter((a) => a !== targetAnimal)[
+                    Math.floor(Math.random() * (SEA_FRIENDS.length - 1))
+                  ];
+            return ensurePlayableTarget(
+              [
+                ...remaining,
+                {
+                  uid: `b-slotrefill-${bubble.slotIndex}-${Date.now()}-${Math.random()}`,
+                  slotIndex: bubble.slotIndex,
+                  animal: respawnAnimal,
+                  xPct: slot.xPct,
+                  yPct: slot.yPct,
+                  tint: pal.tint,
+                  rimTint: pal.rimTint,
+                  phase: bubble.slotIndex * 320,
+                  special: 'normal',
+                },
+              ],
+              difficulty,
+              targetAnimal,
+              poppingUidsRef.current,
+              needed
+            );
+          }
+
+          const activeTargets = remaining.filter(
+            (r) =>
+              r.special !== 'mini' &&
+              !poppingUidsRef.current.has(r.uid) &&
+              (r.animal === targetAnimal ||
+                r.special === 'rainbow' ||
+                r.special === 'golden')
           );
+          const mustSpawnTarget =
+            activeTargets.length === 0 ||
+            (activeTargets.length === 1 && needed >= 2 && Math.random() < 0.85);
           const nextAnimal =
             difficulty === 1
               ? SEA_FRIENDS[Math.floor(Math.random() * SEA_FRIENDS.length)]
-              : !hasTarget || Math.random() < 0.68
+              : mustSpawnTarget || Math.random() < 0.68
               ? targetAnimal
               : SEA_FRIENDS.filter((a) => a !== targetAnimal)[
                   Math.floor(Math.random() * (SEA_FRIENDS.length - 1))
@@ -739,36 +956,34 @@ export const BubblePopGame: React.FC = () => {
             BUBBLE_PALETTES[Math.floor(Math.random() * BUBBLE_PALETTES.length)];
           const hasGolden = remaining.some((r) => r.special === 'golden');
           const spawnGolden =
-            !goldenBonusAwarded &&
+            !goldenAwardedRef.current &&
             !hasGolden &&
-            nextCount === Math.floor(goalCount / 2);
+            liveCount === Math.floor(goalCount / 2);
 
-          return [
-            ...remaining,
-            {
-              ...bubble,
-              uid: `b-respawn-${bubble.slotIndex}-${Date.now()}-${Math.random()}`,
-              animal: spawnGolden ? targetAnimal : nextAnimal,
-              tint: pal.tint,
-              rimTint: pal.rimTint,
-              special: spawnGolden ? 'golden' : 'normal',
-            },
-          ];
+          return ensurePlayableTarget(
+            [
+              ...remaining,
+              {
+                ...bubble,
+                uid: `b-respawn-${bubble.slotIndex}-${Date.now()}-${Math.random()}`,
+                animal: spawnGolden ? targetAnimal : nextAnimal,
+                tint: pal.tint,
+                rimTint: pal.rimTint,
+                special: spawnGolden ? 'golden' : 'normal',
+              },
+            ],
+            difficulty,
+            targetAnimal,
+            poppingUidsRef.current,
+            needed
+          );
         });
       }, 220);
+      pendingTimersRef.current.add(timer);
 
       return true;
     },
-    [
-      won,
-      difficulty,
-      targetAnimal,
-      poppedCount,
-      goalCount,
-      collectSticker,
-      goldenBonusAwarded,
-      addStar,
-    ]
+    [won, difficulty, targetAnimal, goalCount, collectSticker, addStar]
   );
 
   const tankW = Math.min(980, width - 24);
