@@ -7,9 +7,9 @@ import {
 } from './voiceManifest';
 
 /**
- * Pure Web Audio API sound & warm neural voice engine for Whit's World.
- * - Studio-quality neural voice sprites (en-US-AvaNeural) decoded into Web Audio
- *   AudioBuffers for instant 0ms, natural human speech across all 17 games.
+ * Pure Web Audio API sound & Whit's excited kid neural voice engine for Whit's World.
+ * - Studio-quality neural voice sprites (en-US-AnaNeural) decoded into Web Audio
+ *   AudioBuffers for instant 0ms, natural excited kid speech across all 17 games.
  * - Gentle, warm marimba/xylophone tones designed specifically for 3-year-olds.
  * - No harsh buzzers or error sounds.
  * - Automatic natural-voice Web Speech API fallback if an unrecorded phrase is spoken.
@@ -123,8 +123,11 @@ class SoundEngine {
   private spriteBytes = new Map<VoiceSpriteId, Promise<ArrayBuffer | null>>();
   private spriteBuffers = new Map<VoiceSpriteId, AudioBuffer>();
   private spriteDecoding = new Map<VoiceSpriteId, Promise<AudioBuffer | null>>();
-  private activeVoiceNodes: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
+  private activeVoiceNodes: { source: AudioBufferSourceNode; gain: GainNode; endTime: number }[] = [];
+  private activeVoiceEndTime = 0;
   private speechToken = 0;
+  private pendingVoiceDecodes = 0;
+  private voiceChain: Promise<void> = Promise.resolve();
 
   constructor() {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -207,6 +210,7 @@ class SoundEngine {
       }
     }
     this.activeVoiceNodes = [];
+    this.activeVoiceEndTime = 0;
 
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.speechSynthesis) {
       try {
@@ -576,8 +580,8 @@ class SoundEngine {
   }
 
   /**
-   * Picks the warmest, most natural-sounding English voice available if the
-   * Web Speech API fallback is ever needed for an unrecorded phrase.
+   * Picks the warmest, most natural-sounding excited kid / English voice available
+   * if the Web Speech API fallback is ever needed for an unrecorded phrase.
    */
   private pickBestFallbackVoice(): SpeechSynthesisVoice | null {
     try {
@@ -594,6 +598,7 @@ class SoundEngine {
         const lang = (v.lang || '').toLowerCase();
         let score = 0;
         if (lang === 'en-us' || lang === 'en_us') score += 20;
+        if (name.includes('ana')) score += 80;
         if (name.includes('natural') || name.includes('neural')) score += 60;
         if (name.includes('ava') || name.includes('emma') || name.includes('aria') || name.includes('jenny')) score += 45;
         if (name.includes('enhanced') || name.includes('premium')) score += 35;
@@ -619,13 +624,15 @@ class SoundEngine {
     }
   }
 
-  private speakFallback(word: string): void {
+  private speakFallback(word: string, queue = false): void {
     try {
       const synth = window.speechSynthesis;
       if (!synth || typeof window.SpeechSynthesisUtterance !== 'function') {
         return;
       }
-      synth.cancel();
+      if (!queue) {
+        synth.cancel();
+      }
       const utter = new window.SpeechSynthesisUtterance(word);
       const voice = this.pickBestFallbackVoice();
       if (voice) {
@@ -634,9 +641,9 @@ class SoundEngine {
       } else {
         utter.lang = 'en-US';
       }
-      utter.rate = 0.96;
-      utter.pitch = 1.0;
-      utter.volume = 0.92;
+      utter.rate = 1.04;
+      utter.pitch = 1.15;
+      utter.volume = 0.94;
       synth.speak(utter);
     } catch {
       // Ignore Web Speech API restrictions on unsupported browsers
@@ -647,12 +654,22 @@ class SoundEngine {
     ctx: AudioCtx,
     clips: ScheduledClip[],
     buffers: Map<VoiceSpriteId, AudioBuffer>,
-    token: number
+    token: number,
+    queue = false,
+    minGapSec = 0.14
   ): void {
     if (token !== this.speechToken || this.muted) return;
 
-    let cursor = ctx.currentTime + 0.01;
-    const nodes: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
+    const now = ctx.currentTime;
+    // Prune already-finished voice nodes so memory never grows
+    if (queue) {
+      this.activeVoiceNodes = this.activeVoiceNodes.filter((n) => n.endTime > now);
+    }
+
+    let cursor = queue
+      ? Math.max(now + 0.015, this.activeVoiceEndTime + minGapSec)
+      : now + 0.01;
+    const nodes: { source: AudioBufferSourceNode; gain: GainNode; endTime: number }[] = [];
 
     for (const item of clips) {
       const [spriteId, startSec, rawDur] = item.ref;
@@ -666,8 +683,8 @@ class SoundEngine {
       source.buffer = buf;
 
       const gain = ctx.createGain();
-      const fadeIn = Math.min(0.008, safeDur * 0.15);
-      const fadeOut = Math.min(0.015, safeDur * 0.2);
+      const fadeIn = Math.min(0.008, safeDur * 0.12);
+      const fadeOut = Math.min(0.02, safeDur * 0.12);
 
       gain.gain.setValueAtTime(0.0001, cursor);
       gain.gain.linearRampToValueAtTime(0.95, cursor + fadeIn);
@@ -678,31 +695,45 @@ class SoundEngine {
       gain.connect(ctx.destination);
 
       source.start(cursor, safeStart, safeDur);
-      nodes.push({ source, gain });
+      const clipEnd = cursor + safeDur;
+      nodes.push({ source, gain, endTime: clipEnd });
 
-      cursor += safeDur + item.gapAfter;
+      cursor = clipEnd + item.gapAfter;
     }
 
-    this.activeVoiceNodes = nodes;
+    if (nodes.length > 0) {
+      const finalEnd = nodes[nodes.length - 1].endTime;
+      this.activeVoiceNodes = queue ? [...this.activeVoiceNodes, ...nodes] : nodes;
+      this.activeVoiceEndTime = Math.max(this.activeVoiceEndTime, finalEnd);
+    }
   }
 
   /**
-   * Warm, natural human neural voice (en-US-AvaNeural) via bundled Web Audio sprites.
-   * Falls back cleanly to the best available natural browser voice only if unrecorded.
+   * Whit's excited kid neural voice (en-US-AnaNeural) via bundled Web Audio sprites.
+   * Pass `{ queue: true }` for celebration cheers so Whit waits cleanly for the winning
+   * phrase to finish instead of cutting it off mid-word!
    */
-  public speakWord(word: string): void {
+  public speakWord(
+    word: string,
+    opts?: { queue?: boolean; minGapSec?: number }
+  ): void {
     if (this.muted || Platform.OS !== 'web' || typeof window === 'undefined') {
       return;
     }
 
-    const token = ++this.speechToken;
-    this.stopActiveVoice();
+    const queue = Boolean(opts?.queue);
+    const minGapSec = opts?.minGapSec ?? 0.14;
+    const token = queue ? this.speechToken : ++this.speechToken;
+    if (!queue) {
+      this.stopActiveVoice();
+      this.voiceChain = Promise.resolve();
+    }
 
     const clips = resolveVoiceClips(word);
     const ctx = this.getContext();
 
     if (!clips || !ctx) {
-      this.speakFallback(word);
+      this.speakFallback(word, queue);
       return;
     }
 
@@ -712,7 +743,8 @@ class SoundEngine {
       needed.add(c.ref[0]);
     }
 
-    // Fast path: if all needed sprites are already decoded, schedule synchronously (0ms!)
+    // Fast path: if all needed sprites are already decoded and no earlier utterance
+    // is still awaiting decode, schedule synchronously (0ms!)
     let allReady = true;
     for (const id of needed) {
       if (!this.spriteBuffers.has(id)) {
@@ -721,27 +753,39 @@ class SoundEngine {
       }
     }
 
-    if (allReady) {
-      this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token);
+    if (allReady && (!queue || this.pendingVoiceDecodes === 0)) {
+      this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token, queue, minGapSec);
       return;
     }
 
-    // Async decode path (first time a topic sprite is played)
-    void Promise.all(
+    // Async decode / serialized queue path: ensures queued celebration cheers always
+    // wait for a still-decoding winning phrase to schedule first!
+    this.pendingVoiceDecodes += 1;
+    const decodeWork = Promise.all(
       Array.from(needed).map(async (id) => {
         const buf = await this.getSpriteBuffer(id, ctx);
         return [id, buf] as const;
       })
-    ).then((pairs) => {
-      if (token !== this.speechToken || this.muted) return;
-      for (const [, buf] of pairs) {
-        if (!buf) {
-          this.speakFallback(word);
-          return;
+    );
+
+    const prevChain = queue ? this.voiceChain : Promise.resolve();
+    this.voiceChain = prevChain
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const pairs = await decodeWork;
+          if (token !== this.speechToken || this.muted) return;
+          for (const [, buf] of pairs) {
+            if (!buf) {
+              this.speakFallback(word, queue);
+              return;
+            }
+          }
+          this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token, queue, minGapSec);
+        } finally {
+          this.pendingVoiceDecodes = Math.max(0, this.pendingVoiceDecodes - 1);
         }
-      }
-      this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token);
-    });
+      });
   }
 }
 

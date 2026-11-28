@@ -924,7 +924,10 @@ export const ZooColoringGame: React.FC = () => {
       setMasterpieceTick(Date.now());
       soundEngine.playWin();
       setTimeout(() => soundEngine.playAnimalSound(p.animal), 280);
-      setTimeout(() => soundEngine.speakWord(`Great job! ${p.title}!`), 620);
+      setTimeout(
+        () => soundEngine.speakWord(`Great job! ${p.title}!`, { queue: true }),
+        420
+      );
       addStar(1);
       collectSticker(p.animal);
 

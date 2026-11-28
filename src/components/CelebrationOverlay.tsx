@@ -131,31 +131,57 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     confettiPieces.map(() => new Animated.Value(0))
   ).current;
 
+  // Sync latest reward metadata into refs so AppContext updates (addStar/collectSticker/completeSampleSession)
+  // NEVER re-trigger or cancel the opening celebration animation or chop off Whit's voice cheer!
+  const rewardsRef = useRef({
+    isSampleComplete,
+    unlockedHatMeta,
+    newStickerKind,
+    starsEarned: app?.starsEarned ?? 0,
+  });
+  rewardsRef.current = {
+    isSampleComplete,
+    unlockedHatMeta,
+    newStickerKind,
+    starsEarned: app?.starsEarned ?? 0,
+  };
+  const completeSampleRef = useRef(app?.completeSampleSession);
+  completeSampleRef.current = app?.completeSampleSession;
+
+  const hasOpenedRef = useRef(false);
+
   useEffect(() => {
     if (!visible) {
+      hasOpenedRef.current = false;
       setEquipBurstTick(null);
       return;
     }
+    if (hasOpenedRef.current) return;
+    hasOpenedRef.current = true;
 
-    if (isSampleComplete && app) {
-      app.completeSampleSession();
+    if (rewardsRef.current.isSampleComplete) {
+      completeSampleRef.current?.();
     }
 
     // Trigger opening sparkle burst right behind Whit's star-jump!
     setEquipBurstTick(Date.now());
 
-    // Warm neural voice celebration cheer right after the xylophone win chime sparkles
+    // Queue Whit's excited kid victory cheer cleanly right after the game's final word
+    // (never cuts off the winning word, and never gets chopped by context re-renders!)
     const praiseTimer = setTimeout(() => {
-      if (unlockedHatMeta) {
-        soundEngine.speakWord('New hat unlocked!');
-      } else if (newStickerKind) {
-        soundEngine.speakWord('New friend found!');
+      const { unlockedHatMeta: hat, newStickerKind: sticker, starsEarned: stars } =
+        rewardsRef.current;
+      if (hat) {
+        soundEngine.speakWord('New hat unlocked!', { queue: true, minGapSec: 0.16 });
+      } else if (sticker) {
+        soundEngine.speakWord('New friend found!', { queue: true, minGapSec: 0.16 });
       } else {
         soundEngine.speakWord(
-          (app?.starsEarned ?? 0) % 2 === 1 ? 'Amazing job!' : 'You earned a star!'
+          stars % 2 === 1 ? 'Amazing job!' : 'You earned a star!',
+          { queue: true, minGapSec: 0.16 }
         );
       }
-    }, 360);
+    }, 320);
 
     backdropOpacity.setValue(0);
     cardScale.setValue(0.75);
@@ -259,10 +285,6 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     };
   }, [
     visible,
-    isSampleComplete,
-    app,
-    unlockedHatMeta,
-    newStickerKind,
     backdropOpacity,
     cardScale,
     starPop1,

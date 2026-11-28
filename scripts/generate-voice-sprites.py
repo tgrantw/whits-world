@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Generate warm, studio-quality neural human voice sprites for Whit's World
-using Microsoft Edge Neural TTS (en-US-AvaNeural) + ffmpeg.
+Generate Whit's excited kid neural voice sprites for Whit's World
+using Microsoft Edge Neural TTS (en-US-AnaNeural) + ffmpeg.
 
 Outputs:
   - public/audio/voice-core.mp3
@@ -28,15 +28,15 @@ import edge_tts
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO_OUT_DIR = ROOT / "public" / "audio"
 MANIFEST_OUT = ROOT / "src" / "services" / "voiceManifest.ts"
-CACHE_DIR = Path("/tmp/whits_world_voice_cache_ava_v1")
+CACHE_DIR = Path("/tmp/whits_world_voice_cache_whit_kid_v1")
 
-VOICE = "en-US-AvaNeural"
-RATE = "-5%"
+VOICE = "en-US-AnaNeural"
+RATE = "+6%"
 PITCH = "+2Hz"
 SAMPLE_RATE = 24000
-GAP_MS = 160  # Pure silence gap between clips so MP3 frames never bleed
-PRE_PAD_MS = 25
-POST_PAD_MS = 55
+GAP_MS = 220  # Generous silence gap between clips so MP3 frames never bleed
+PRE_PAD_MS = 35
+POST_PAD_MS = 95  # Extra tail padding so excited consonants/exclamations never clip
 
 
 def normalize_key(text: str) -> str:
@@ -308,6 +308,26 @@ BUBBLE_AND_ACTION_PHRASES = [
 ]
 
 
+WHIT_EXCITED_OVERRIDES: dict[str, str] = {
+    "Hi friend!": "Hi friend! I'm Whit!",
+    "Let's play!": "Yay! Let's play!",
+    "Amazing job!": "Yay! Amazing job!",
+    "You earned a star!": "Woohoo! You earned a star!",
+    "New hat unlocked!": "Woohoo! New hat unlocked!",
+    "New friend found!": "Yay! New friend found!",
+    "Great job!": "Yay! Great job!",
+    "Goal!": "Woohoo! Goal!",
+    "Dance party!": "Woohoo! Dance party!",
+    "Rainbow bubble!": "Whoa! Rainbow bubble!",
+    "Golden star!": "Yay! Golden star!",
+    "Awesome tracing!": "Yay! Awesome tracing!",
+    "Picture saved!": "Yay! Picture saved!",
+    "Zoo photo saved!": "Yay! Zoo photo saved!",
+    "Zoo Playground!": "Yay! Zoo Playground!",
+    "Golden Fish!": "Whoa! Golden fish!",
+}
+
+
 def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
     """
     Returns sprite_id -> list of (lookup_key_source, spoken_tts_text).
@@ -329,7 +349,10 @@ def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
     for t in COLORING_TITLES:
         sprites["core"].append((t, f"{t}!"))
     for item in TOOLS_AND_STICKERS:
-        sprites["core"].append((item, item if item.endswith("!") else f"{item}!"))
+        spoken = WHIT_EXCITED_OVERRIDES.get(
+            item, item if item.endswith("!") else f"{item}!"
+        )
+        sprites["core"].append((item, spoken))
     for hat in WHIT_HATS:
         sprites["core"].append((hat, f"{hat}!"))
     for pp in PICNIC_PHRASES:
@@ -340,11 +363,14 @@ def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
         sprites["core"].append((f"Baby {na}!", f"Baby {na}!"))
         sprites["core"].append((f"Mama and Baby {na}!", f"Mama and Baby {na}!"))
     for bp in BUBBLE_AND_ACTION_PHRASES:
-        sprites["core"].append((bp, bp if bp.endswith("!") else f"{bp}!"))
+        spoken = WHIT_EXCITED_OVERRIDES.get(
+            bp, bp if bp.endswith("!") else f"{bp}!"
+        )
+        sprites["core"].append((bp, spoken))
     sprites["core"].extend([
-        ("Great job!", "Great job!"),
-        ("Yes!", "Yes!"),
-        ("Try again!", "Try again!"),
+        ("Great job!", WHIT_EXCITED_OVERRIDES["Great job!"]),
+        ("Yes!", "Yay! Yes!"),
+        ("Try again!", "Oopsie! Try again!"),
         ("ABC Sound Board!", "A, B, C Sound Board!"),
     ])
 
@@ -418,12 +444,12 @@ async def synthesize_clip(
                             raise RuntimeError(f"Failed TTS for {spoken!r}: {exc}") from exc
                         await asyncio.sleep(0.8 * (attempt + 1))
 
-            # Trim leading/trailing silence, normalize cleanly, convert to 24kHz mono 16-bit PCM WAV
+            # Trim only pure digital silence (-48dB), normalize cleanly, convert to 24kHz mono 16-bit PCM WAV
             af = (
                 "highpass=f=75,"
-                "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-42dB:detection=peak,"
+                "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-48dB:detection=peak,"
                 "areverse,"
-                "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-42dB:detection=peak,"
+                "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-48dB:detection=peak,"
                 "areverse,"
                 "loudnorm=I=-16:TP=-1.5:LRA=9"
             )
