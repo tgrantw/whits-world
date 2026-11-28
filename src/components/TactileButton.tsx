@@ -162,6 +162,7 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
               return;
             }
 
+            e.preventDefault?.();
             e.stopPropagation?.();
             markWebTouchHandled();
             onPress?.();

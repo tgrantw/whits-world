@@ -410,7 +410,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const lastGoHomeAtRef = useRef<number>(0);
 
   const openStarJar = useCallback(() => {
-    if (Date.now() - lastGoHomeAtRef.current < 400) return;
+    if (Date.now() - lastGoHomeAtRef.current < 1000) return;
     soundEngine.unlock();
     soundEngine.playStarCollect(2);
     setHasNewAccessory(false);
@@ -423,6 +423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const openParentGate = useCallback((forLockedGame: GameId | null = null) => {
+    if (Date.now() - lastGoHomeAtRef.current < 450) return;
     soundEngine.unlock();
     soundEngine.playCardFlip();
     setPendingLockedGame(forLockedGame);
@@ -463,6 +464,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const openGame = useCallback(
     (id: GameId, isFree: boolean) => {
+      if (Date.now() - lastGoHomeAtRef.current < 450) return;
       soundEngine.unlock();
       if (isFree || isUnlocked) {
         soundEngine.playPop();

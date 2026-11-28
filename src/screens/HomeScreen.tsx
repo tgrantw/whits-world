@@ -962,9 +962,51 @@ export const HomeScreen: React.FC = () => {
       : GAMES.filter((g) => g.category === categoryFilter);
 
   const previewScale = isTabletLandscape ? 0.94 : isTablet ? 1.1 : 0.96;
-  const mascotSize = isTabletLandscape ? 186 : isTablet ? 184 : 148;
-  const signW = isTabletLandscape ? 278 : isTablet ? 310 : 268;
-  const signH = isTabletLandscape ? 76 : isTablet ? 84 : 72;
+  const mascotSize = isTabletLandscape ? 168 : isTablet ? 180 : 144;
+  const signW = isTabletLandscape ? 270 : isTablet ? 310 : 268;
+  const signH = isTabletLandscape ? 74 : isTablet ? 84 : 72;
+
+  const renderToyboxButton = () => (
+    <TactileButton
+      onPress={openStarJar}
+      accessibilityLabel={`Open Whit's Toybox (${starsEarned} stars)`}
+      style={styles.toyboxBtnWrap}
+    >
+      <View
+        style={[
+          styles.starPlaque,
+          isTablet && styles.starPlaqueTablet,
+          hasNewAccessory && styles.starPlaqueGiftGlow,
+        ]}
+      >
+        <MiniStarJarIcon
+          starsEarned={starsEarned}
+          size={isTablet ? 34 : 28}
+        />
+        <Text
+          style={[
+            styles.toyboxBtnLabel,
+            isTablet && { fontSize: 17 },
+          ]}
+          numberOfLines={1}
+        >
+          Whit’s Toybox
+        </Text>
+        <View style={styles.toyboxStarChip}>
+          <StarIcon size={isTablet ? 16 : 14} filled />
+          <Text
+            style={[
+              styles.starCountText,
+              isTablet && { fontSize: 17 },
+            ]}
+          >
+            {starsEarned}
+          </Text>
+        </View>
+        {hasNewAccessory && <View style={styles.newGiftDot} />}
+      </View>
+    </TactileButton>
+  );
 
   const renderCategoryTabs = () => (
     <View style={[styles.catBarWrap, isTablet && { marginBottom: 12 }]}>
@@ -1212,36 +1254,8 @@ export const HomeScreen: React.FC = () => {
     >
       <HomeAmbientLayer />
 
-      {/* Top Bar: Interactive Glowing Star Jar Toybox + Quiet Parent Corner */}
+      {/* Top Bar: Quiet Parent & Audio Controls on Top-Right (top-left kept open so exiting games via Home never accidentally taps Whit's Toybox!) */}
       <View style={[styles.topBar, isTablet && styles.topBarTablet]}>
-        <TactileButton
-          onPress={openStarJar}
-          accessibilityLabel={`Open Whit's Star Jar (${starsEarned} stars)`}
-          style={{ minWidth: isTablet ? 104 : 88 }}
-        >
-          <View
-            style={[
-              styles.starPlaque,
-              isTablet && styles.starPlaqueTablet,
-              hasNewAccessory && styles.starPlaqueGiftGlow,
-            ]}
-          >
-            <MiniStarJarIcon
-              starsEarned={starsEarned}
-              size={isTablet ? 36 : 30}
-            />
-            <Text
-              style={[
-                styles.starCountText,
-                isTablet && { fontSize: 22 },
-              ]}
-            >
-              {starsEarned}
-            </Text>
-            {hasNewAccessory && <View style={styles.newGiftDot} />}
-          </View>
-        </TactileButton>
-
         <View style={[styles.parentCorner, isTablet && { gap: 12 }]}>
           {bedtimeSecondsLeft !== null && bedtimeSecondsLeft > 0 && (
             <TactileButton
@@ -1331,12 +1345,12 @@ export const HomeScreen: React.FC = () => {
       {/* Main Zoo Park Entrance Layout */}
       {isTabletLandscape ? (
         <View style={styles.landscapeBody}>
-          {/* Left Hero Column: Sunlit Whit + Carved Entrance Signpost + Unlock */}
+          {/* Left Hero Column: Sunlit Whit + Carved Entrance Signpost + Whit's Toybox + Unlock */}
           <View style={styles.landscapeHeroCol}>
             <View style={styles.heroGlowWrap}>
               <Svg
-                width={236}
-                height={236}
+                width={216}
+                height={216}
                 viewBox="0 0 100 100"
                 style={styles.sunHaloSvg}
                 pointerEvents="none"
@@ -1358,7 +1372,9 @@ export const HomeScreen: React.FC = () => {
               />
             </View>
 
-            <AnimatedSignpost width={signW} height={signH} fontSize={31} />
+            <AnimatedSignpost width={signW} height={signH} fontSize={30} />
+
+            {renderToyboxButton()}
 
             <View style={styles.landscapeUnlockSlot}>
               {renderUnlockBanner()}
@@ -1390,8 +1406,8 @@ export const HomeScreen: React.FC = () => {
           <View style={[styles.hero, isTablet && { marginBottom: 14 }]}>
             <View style={styles.heroGlowWrap}>
               <Svg
-                width={isTablet ? 236 : 186}
-                height={isTablet ? 236 : 186}
+                width={isTablet ? 228 : 182}
+                height={isTablet ? 228 : 182}
                 viewBox="0 0 100 100"
                 style={styles.sunHaloSvg}
                 pointerEvents="none"
@@ -1417,6 +1433,7 @@ export const HomeScreen: React.FC = () => {
               height={signH}
               fontSize={isTablet ? 31 : undefined}
             />
+            {renderToyboxButton()}
           </View>
 
           {renderCategoryTabs()}
@@ -1444,7 +1461,7 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 4,
@@ -1455,14 +1472,19 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 6,
   },
+  toyboxBtnWrap: {
+    marginTop: 10,
+    alignSelf: 'center',
+  },
   starPlaque: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    justifyContent: 'center',
+    gap: 8,
     backgroundColor: COLORS.woodPale,
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 22,
+    borderRadius: 999,
     borderWidth: 3,
     borderColor: COLORS.woodBorder,
     borderBottomWidth: 6,
@@ -1474,19 +1496,37 @@ const styles = StyleSheet.create({
   },
   starPlaqueTablet: {
     paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 26,
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: 3.5,
     borderBottomWidth: 7,
+    gap: 10,
   },
   starPlaqueGiftGlow: {
     borderColor: COLORS.sunGold,
     backgroundColor: '#FFF5CC',
   },
+  toyboxBtnLabel: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+    letterSpacing: 0.2,
+  },
+  toyboxStarChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFF8DE',
+    borderWidth: 2,
+    borderColor: '#E8B84B',
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
   newGiftDot: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: -3,
+    right: -3,
     width: 14,
     height: 14,
     borderRadius: 7,
@@ -1495,7 +1535,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
   },
   starCountText: {
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: '900',
     color: COLORS.woodDark,
   },
