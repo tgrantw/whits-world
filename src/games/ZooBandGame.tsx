@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
+  ViewStyle,
 } from 'react-native';
 import Svg, {
   Circle,
@@ -33,12 +35,39 @@ import { useApp } from '../context/AppContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { soundEngine } from '../services/sound';
 import { COLORS, getAnimalDisplayName } from '../theme';
-import { makeInstantTapProps } from '../utils/webTouch';
+import { makeInstantTapProps, markWebTouchHandled } from '../utils/webTouch';
 
 type InstrumentId = 'piano' | 'drums' | 'guitar' | 'trumpet' | 'marimba' | 'toys';
 type BeatId = 'off' | 'jungle' | 'march' | 'party';
 type DrumPart = 'kick' | 'snare' | 'hihat' | 'tomHigh' | 'tomLow' | 'crash' | 'bongo' | 'cowbell';
 type ToyKind = 'shaker' | 'bell' | 'whistle' | 'accordion' | 'boing' | 'harp';
+
+const BAND_TARGET_PREFIX = 'band-target-';
+const DECK_CONTAINER_ID = 'zoo-band-deck';
+const STRUM_MOVE_COOLDOWN_MS = 45;
+
+const WEB_DECK_SURFACE_STYLE: ViewStyle | null =
+  Platform.OS === 'web'
+    ? ({
+        touchAction: 'none',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
+        WebkitTapHighlightColor: 'transparent',
+      } as unknown as ViewStyle)
+    : null;
+
+const WEB_STRUM_TARGET_STYLE: ViewStyle | null =
+  Platform.OS === 'web'
+    ? ({
+        cursor: 'pointer',
+        touchAction: 'none',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
+        WebkitTapHighlightColor: 'transparent',
+      } as unknown as ViewStyle)
+    : null;
 
 interface InstrumentTab {
   id: InstrumentId;
@@ -622,7 +651,7 @@ export const ZooBandGame: React.FC = () => {
   const [instrument, setInstrument] = useState<InstrumentId>('piano');
   const [activeBeat, setActiveBeat] = useState<BeatId>('off');
   const [beatStep, setBeatStep] = useState(0);
-  const [pressedId, setPressedId] = useState<string | null>(null);
+  const [activeKeys, setActiveKeys] = useState<Record<string, boolean>>({});
   const [chordIndex, setChordIndex] = useState(0);
   const [bandmateTicks, setBandmateTicks] = useState<Record<string, number>>({});
   const [whitMood, setWhitMood] = useState<'wave' | 'happy' | 'cheer'>('wave');
@@ -634,9 +663,28 @@ export const ZooBandGame: React.FC = () => {
   const totalNotesRef = useRef(0);
   const triedInstrumentsRef = useRef<Set<InstrumentId>>(new Set(['piano']));
   const starAwardedRef = useRef(false);
-  const pressClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const strumWaveTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const whitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const partyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Unified strumming & glissando state (supports multi-touch and mouse drag across all 6 decks)
+  const deckViewRef = useRef<React.ComponentRef<typeof View>>(null);
+  const triggerMapRef = useRef<Record<string, () => void>>({});
+  const activePointersRef = useRef<
+    Map<string, { targetId: string | null; x: number; y: number }>
+  >(new Map());
+  const lastMoveTriggerAtRef = useRef<Map<string, number>>(new Map());
+  const lastTouchAtRef = useRef(0);
+  const lastDirectInputAtRef = useRef(0);
+
+  const clearAllActiveKeys = useCallback(() => {
+    keyTimersRef.current.forEach((timer) => clearTimeout(timer));
+    keyTimersRef.current.clear();
+    strumWaveTimersRef.current.forEach((timer) => clearTimeout(timer));
+    strumWaveTimersRef.current = [];
+    setActiveKeys({});
+  }, []);
 
   // Welcome greeting once on entry
   useEffect(() => {
@@ -645,9 +693,199 @@ export const ZooBandGame: React.FC = () => {
     }, 260);
     return () => {
       clearTimeout(t);
-      if (pressClearTimerRef.current) clearTimeout(pressClearTimerRef.current);
+      clearAllActiveKeys();
       if (whitTimerRef.current) clearTimeout(whitTimerRef.current);
       if (partyTimerRef.current) clearTimeout(partyTimerRef.current);
+    };
+  }, [clearAllActiveKeys]);
+
+  // Unified web touch + mouse strumming & glissando across every instrument deck
+  useEffect(() => {
+    if (
+      Platform.OS !== 'web' ||
+      typeof document === 'undefined' ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
+
+    const refNode = deckViewRef.current as unknown;
+    const deckEl: HTMLElement | null =
+      typeof HTMLElement !== 'undefined' && refNode instanceof HTMLElement
+        ? refNode
+        : document.getElementById(DECK_CONTAINER_ID);
+    if (!deckEl) return;
+
+    const hitTestBandTarget = (clientX: number, clientY: number): string | null => {
+      if (typeof document.elementFromPoint !== 'function') return null;
+      const el = document.elementFromPoint(clientX, clientY);
+      if (!el || typeof el.closest !== 'function') return null;
+      const targetEl = el.closest(`[id^="${BAND_TARGET_PREFIX}"]`);
+      if (!targetEl || !targetEl.id) return null;
+      return targetEl.id.slice(BAND_TARGET_PREFIX.length);
+    };
+
+    const fireTarget = (targetId: string, isMove: boolean) => {
+      const cb = triggerMapRef.current[targetId];
+      if (!cb) return;
+      const now = Date.now();
+      if (isMove) {
+        const prevAt = lastMoveTriggerAtRef.current.get(targetId) ?? 0;
+        if (now - prevAt < STRUM_MOVE_COOLDOWN_MS) return;
+      }
+      lastMoveTriggerAtRef.current.set(targetId, now);
+      cb();
+    };
+
+    const startPointer = (
+      key: string,
+      clientX: number,
+      clientY: number,
+      isTouch: boolean
+    ) => {
+      soundEngine.unlock();
+      const now = Date.now();
+      lastDirectInputAtRef.current = now;
+      if (isTouch) {
+        lastTouchAtRef.current = now;
+        markWebTouchHandled();
+      }
+      const targetId = hitTestBandTarget(clientX, clientY);
+      activePointersRef.current.set(key, { targetId, x: clientX, y: clientY });
+      if (targetId) {
+        fireTarget(targetId, false);
+      }
+    };
+
+    const movePointer = (
+      key: string,
+      clientX: number,
+      clientY: number,
+      isTouch: boolean
+    ) => {
+      const state = activePointersRef.current.get(key);
+      if (!state) return;
+      const now = Date.now();
+      lastDirectInputAtRef.current = now;
+      if (isTouch) {
+        lastTouchAtRef.current = now;
+        markWebTouchHandled();
+      }
+
+      const dx = clientX - state.x;
+      const dy = clientY - state.y;
+      const dist = Math.hypot(dx, dy);
+      // Sample along fast swipe segments every ~10px so quick strums never skip strings/keys
+      const steps = dist > 12 ? Math.min(24, Math.ceil(dist / 10)) : 1;
+      let currentTarget = state.targetId;
+
+      for (let s = 1; s <= steps; s++) {
+        const ratio = s / steps;
+        const sx = state.x + dx * ratio;
+        const sy = state.y + dy * ratio;
+        const hitId = hitTestBandTarget(sx, sy);
+        if (hitId !== currentTarget) {
+          currentTarget = hitId;
+          if (hitId) {
+            fireTarget(hitId, true);
+          }
+        }
+      }
+
+      state.targetId = currentTarget;
+      state.x = clientX;
+      state.y = clientY;
+    };
+
+    const endPointer = (key: string, isTouch: boolean) => {
+      activePointersRef.current.delete(key);
+      const now = Date.now();
+      lastDirectInputAtRef.current = now;
+      if (isTouch) {
+        lastTouchAtRef.current = now;
+        markWebTouchHandled();
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        startPointer(`t-${t.identifier}`, t.clientX, t.clientY, true);
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const key = `t-${t.identifier}`;
+        if (!activePointersRef.current.has(key)) {
+          startPointer(key, t.clientX, t.clientY, true);
+        } else {
+          movePointer(key, t.clientX, t.clientY, true);
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        endPointer(`t-${t.identifier}`, true);
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (e.button !== undefined && e.button !== 0) return;
+      if (Date.now() - lastTouchAtRef.current < 650) return;
+      startPointer(`p-${e.pointerId}`, e.clientX, e.clientY, false);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const key = `p-${e.pointerId}`;
+      if (!activePointersRef.current.has(key)) return;
+      if (typeof e.buttons === 'number' && (e.buttons & 1) === 0) {
+        endPointer(key, false);
+        return;
+      }
+      movePointer(key, e.clientX, e.clientY, false);
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const key = `p-${e.pointerId}`;
+      if (!activePointersRef.current.has(key)) return;
+      endPointer(key, false);
+    };
+
+    const onWindowBlur = () => {
+      activePointersRef.current.clear();
+    };
+
+    deckEl.addEventListener('touchstart', onTouchStart, { passive: false });
+    deckEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    deckEl.addEventListener('touchend', onTouchEnd, { passive: false });
+    deckEl.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    deckEl.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('blur', onWindowBlur);
+
+    return () => {
+      deckEl.removeEventListener('touchstart', onTouchStart);
+      deckEl.removeEventListener('touchmove', onTouchMove);
+      deckEl.removeEventListener('touchend', onTouchEnd);
+      deckEl.removeEventListener('touchcancel', onTouchEnd);
+      deckEl.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('blur', onWindowBlur);
+      activePointersRef.current.clear();
     };
   }, []);
 
@@ -687,12 +925,20 @@ export const ZooBandGame: React.FC = () => {
     setFloatingNotes((prev) => [...prev.slice(-10), { id, xPct: x, color }]);
   }, []);
 
-  const pulseKey = useCallback((id: string) => {
-    setPressedId(id);
-    if (pressClearTimerRef.current) clearTimeout(pressClearTimerRef.current);
-    pressClearTimerRef.current = setTimeout(() => {
-      setPressedId((curr) => (curr === id ? null : curr));
-    }, 170);
+  const pulseKey = useCallback((id: string, durationMs = 190) => {
+    setActiveKeys((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+    const existing = keyTimersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      keyTimersRef.current.delete(id);
+      setActiveKeys((prev) => {
+        if (!prev[id]) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, durationMs);
+    keyTimersRef.current.set(id, timer);
   }, []);
 
   const bumpBandActivity = useCallback(
@@ -724,14 +970,20 @@ export const ZooBandGame: React.FC = () => {
     [addStar, spawnNote]
   );
 
-  const handleSelectInstrument = useCallback((tab: InstrumentTab) => {
-    soundEngine.unlock();
-    soundEngine.playPop();
-    soundEngine.speakWord(tab.spoken);
-    setInstrument(tab.id);
-    triedInstrumentsRef.current.add(tab.id);
-    setBandmateTicks((prev) => ({ ...prev, [tab.bandmate]: Date.now() }));
-  }, []);
+  const handleSelectInstrument = useCallback(
+    (tab: InstrumentTab) => {
+      soundEngine.unlock();
+      soundEngine.playPop();
+      soundEngine.speakWord(tab.spoken);
+      activePointersRef.current.clear();
+      lastMoveTriggerAtRef.current.clear();
+      clearAllActiveKeys();
+      setInstrument(tab.id);
+      triedInstrumentsRef.current.add(tab.id);
+      setBandmateTicks((prev) => ({ ...prev, [tab.bandmate]: Date.now() }));
+    },
+    [clearAllActiveKeys]
+  );
 
   const handleTapBandmate = useCallback(
     (mate: (typeof STAGE_BANDMATES)[number]) => {
@@ -807,14 +1059,33 @@ export const ZooBandGame: React.FC = () => {
 
   /* ---------- Playable Instrument Decks ---------- */
 
+  const makeDeckTargetProps = (id: string, onPlay: () => void) => {
+    triggerMapRef.current[id] = onPlay;
+    if (Platform.OS !== 'web') {
+      return {
+        nativeID: `${BAND_TARGET_PREFIX}${id}`,
+        onPressIn: onPlay,
+      };
+    }
+    return {
+      nativeID: `${BAND_TARGET_PREFIX}${id}`,
+      // Deck-level native touch/pointer handlers drive instant taps & strumming on web;
+      // keep guarded onPress for keyboard/a11y activation without double-firing.
+      onPress: () => {
+        if (Date.now() - lastDirectInputAtRef.current < 500) return;
+        onPlay();
+      },
+    };
+  };
+
   const renderPianoDeck = () => (
     <View style={[styles.pianoCabinet, isTablet && styles.pianoCabinetTablet]}>
       <View style={styles.pianoKeysWrap}>
         {/* 8 Big White Keys with rainbow note badges */}
         <View style={styles.pianoWhiteRow}>
           {WHITE_PIANO_KEYS.map((k, idx) => {
-            const active = pressedId === k.id;
-            const tap = makeInstantTapProps(() => {
+            const active = !!activeKeys[k.id];
+            const targetProps = makeDeckTargetProps(k.id, () => {
               soundEngine.unlock();
               soundEngine.playPianoNote(k.freq);
               pulseKey(k.id);
@@ -823,19 +1094,18 @@ export const ZooBandGame: React.FC = () => {
             return (
               <Pressable
                 key={k.id}
-                onPress={tap.onPress}
+                {...targetProps}
                 accessibilityRole="button"
                 accessibilityLabel={`Piano key ${k.label}`}
                 style={[
                   styles.pianoWhiteKey,
                   active && {
-                    backgroundColor: '#FFF4CC',
+                    backgroundColor: '#FFF3BF',
                     transform: [{ translateY: 4 }],
                     borderBottomWidth: 3,
                   },
-                  tap.webStyle,
+                  WEB_STRUM_TARGET_STYLE,
                 ]}
-                {...tap.webProps}
               >
                 <View
                   pointerEvents="none"
@@ -843,6 +1113,7 @@ export const ZooBandGame: React.FC = () => {
                     styles.pianoColorDot,
                     { backgroundColor: k.color },
                     isTablet && { width: 34, height: 34, borderRadius: 17 },
+                    active && { transform: [{ scale: 1.15 }] },
                   ]}
                 >
                   <Text
@@ -859,12 +1130,12 @@ export const ZooBandGame: React.FC = () => {
           })}
         </View>
 
-        {/* Tappable Black Keys positioned accurately between white keys */}
+        {/* Tappable & glissando-ready Black Keys positioned accurately between white keys */}
         <View style={styles.pianoBlackOverlay} pointerEvents="box-none">
           {BLACK_PIANO_KEYS.map((bk) => {
-            const active = pressedId === bk.id;
+            const active = !!activeKeys[bk.id];
             const leftPct = (bk.afterWhiteIdx + 1) * 12.5 - 3.6;
-            const tap = makeInstantTapProps(() => {
+            const targetProps = makeDeckTargetProps(bk.id, () => {
               soundEngine.unlock();
               soundEngine.playPianoNote(bk.freq);
               pulseKey(bk.id);
@@ -873,19 +1144,18 @@ export const ZooBandGame: React.FC = () => {
             return (
               <Pressable
                 key={bk.id}
-                onPress={tap.onPress}
+                {...targetProps}
                 accessibilityRole="button"
                 accessibilityLabel="Piano sharp key"
                 style={[
                   styles.pianoBlackKey,
                   { left: `${leftPct}%` },
                   active && {
-                    backgroundColor: '#5B4332',
+                    backgroundColor: '#6E503B',
                     transform: [{ translateY: 3 }],
                   },
-                  tap.webStyle,
+                  WEB_STRUM_TARGET_STYLE,
                 ]}
-                {...tap.webProps}
               />
             );
           })}
@@ -897,8 +1167,8 @@ export const ZooBandGame: React.FC = () => {
   const renderDrumsDeck = () => (
     <View style={[styles.padGrid, isTablet && styles.padGridTablet]}>
       {DRUM_PADS.map((pad, idx) => {
-        const active = pressedId === pad.id;
-        const tap = makeInstantTapProps(() => {
+        const active = !!activeKeys[pad.id];
+        const targetProps = makeDeckTargetProps(pad.id, () => {
           soundEngine.unlock();
           soundEngine.playDrum(pad.id);
           pulseKey(pad.id);
@@ -907,7 +1177,7 @@ export const ZooBandGame: React.FC = () => {
         return (
           <Pressable
             key={pad.id}
-            onPress={tap.onPress}
+            {...targetProps}
             accessibilityRole="button"
             accessibilityLabel={`Play ${pad.label}`}
             style={[
@@ -921,9 +1191,8 @@ export const ZooBandGame: React.FC = () => {
                 transform: [{ scale: 0.93 }],
                 borderBottomWidth: 3,
               },
-              tap.webStyle,
+              WEB_STRUM_TARGET_STYLE,
             ]}
-            {...tap.webProps}
           >
             <View pointerEvents="none" style={{ alignItems: 'center', gap: 6 }}>
               <DrumPadArtSvg
@@ -946,11 +1215,17 @@ export const ZooBandGame: React.FC = () => {
 
   const renderGuitarDeck = () => {
     const currentChord = GUITAR_CHORDS[chordIndex % GUITAR_CHORDS.length];
-    const strumTap = makeInstantTapProps(() => {
+    const strumTargetProps = makeDeckTargetProps('guitar-strum', () => {
       soundEngine.unlock();
       soundEngine.playGuitarStrum(currentChord.freqs);
       setChordIndex((c) => (c + 1) % GUITAR_CHORDS.length);
-      pulseKey('guitar-strum');
+      pulseKey('guitar-strum', 240);
+      GUITAR_STRINGS.forEach((str, idx) => {
+        const t = setTimeout(() => {
+          pulseKey(str.id, 210);
+        }, idx * 28);
+        strumWaveTimersRef.current.push(t);
+      });
       bumpBandActivity('lion', '#FFB870', 50);
     });
 
@@ -963,25 +1238,32 @@ export const ZooBandGame: React.FC = () => {
 
         <View style={styles.guitarStringsCol}>
           {GUITAR_STRINGS.map((str, idx) => {
-            const active = pressedId === str.id || pressedId === 'guitar-strum';
-            const tap = makeInstantTapProps(() => {
+            const active = !!activeKeys[str.id];
+            const targetProps = makeDeckTargetProps(str.id, () => {
               soundEngine.unlock();
               soundEngine.playGuitarNote(str.freq);
-              pulseKey(str.id);
+              pulseKey(str.id, 210);
               bumpBandActivity('lion', str.color, 20 + idx * 12);
             });
             return (
               <Pressable
                 key={str.id}
-                onPress={tap.onPress}
+                {...targetProps}
                 accessibilityRole="button"
                 accessibilityLabel={`Pluck guitar string ${str.label}`}
-                style={[styles.guitarStringRow, tap.webStyle]}
-                {...tap.webProps}
+                style={[
+                  styles.guitarStringRow,
+                  active && styles.guitarStringRowActive,
+                  WEB_STRUM_TARGET_STYLE,
+                ]}
               >
                 <View
                   pointerEvents="none"
-                  style={[styles.guitarPegBadge, { backgroundColor: str.color }]}
+                  style={[
+                    styles.guitarPegBadge,
+                    { backgroundColor: str.color },
+                    active && { transform: [{ scale: 1.16 }] },
+                  ]}
                 >
                   <Text style={styles.guitarPegText}>{str.label}</Text>
                 </View>
@@ -992,8 +1274,9 @@ export const ZooBandGame: React.FC = () => {
                     {
                       height: str.thickness,
                       backgroundColor: active ? '#FFF9D6' : str.color,
-                      transform: [{ scaleY: active ? 1.55 : 1 }],
+                      transform: [{ scaleY: active ? 1.85 : 1 }],
                     },
+                    active && styles.guitarStringLineActive,
                   ]}
                 />
               </Pressable>
@@ -1002,16 +1285,15 @@ export const ZooBandGame: React.FC = () => {
         </View>
 
         <Pressable
-          onPress={strumTap.onPress}
+          {...strumTargetProps}
           accessibilityRole="button"
           accessibilityLabel="Strum guitar chord"
           style={[
             styles.strumBtn,
             isTablet && styles.strumBtnTablet,
-            pressedId === 'guitar-strum' && { transform: [{ scale: 0.93 }] },
-            strumTap.webStyle,
+            activeKeys['guitar-strum'] && { transform: [{ scale: 0.93 }] },
+            WEB_STRUM_TARGET_STYLE,
           ]}
-          {...strumTap.webProps}
         >
           <View pointerEvents="none" style={{ alignItems: 'center', gap: 4 }}>
             <InstrumentIconSvg id="guitar" size={isTablet ? 42 : 34} />
@@ -1047,8 +1329,8 @@ export const ZooBandGame: React.FC = () => {
       {/* 6 Giant Musical Trumpet Valve Buttons */}
       <View style={[styles.trumpetRow, isTablet && { gap: 14 }]}>
         {TRUMPET_NOTES.map((tn, idx) => {
-          const active = pressedId === tn.id;
-          const tap = makeInstantTapProps(() => {
+          const active = !!activeKeys[tn.id];
+          const targetProps = makeDeckTargetProps(tn.id, () => {
             soundEngine.unlock();
             soundEngine.playTrumpetNote(tn.freq);
             pulseKey(tn.id);
@@ -1057,7 +1339,7 @@ export const ZooBandGame: React.FC = () => {
           return (
             <Pressable
               key={tn.id}
-              onPress={tap.onPress}
+              {...targetProps}
               accessibilityRole="button"
               accessibilityLabel={`Play trumpet note ${tn.label}`}
               style={[
@@ -1071,9 +1353,8 @@ export const ZooBandGame: React.FC = () => {
                   transform: [{ translateY: 5 }, { scale: 0.94 }],
                   borderBottomWidth: 3,
                 },
-                tap.webStyle,
+                WEB_STRUM_TARGET_STYLE,
               ]}
-              {...tap.webProps}
             >
               <View pointerEvents="none" style={styles.trumpetValveInner}>
                 <Text style={[styles.trumpetValveText, isTablet && { fontSize: 24 }]}>
@@ -1093,8 +1374,8 @@ export const ZooBandGame: React.FC = () => {
       <View style={styles.marimbaRailBottom} pointerEvents="none" />
       <View style={[styles.marimbaBarsRow, isTablet && { gap: 10 }]}>
         {MARIMBA_BARS.map((bar, idx) => {
-          const active = pressedId === bar.id;
-          const tap = makeInstantTapProps(() => {
+          const active = !!activeKeys[bar.id];
+          const targetProps = makeDeckTargetProps(bar.id, () => {
             soundEngine.unlock();
             soundEngine.playMarimbaNote(bar.freq);
             pulseKey(bar.id);
@@ -1103,7 +1384,7 @@ export const ZooBandGame: React.FC = () => {
           return (
             <Pressable
               key={bar.id}
-              onPress={tap.onPress}
+              {...targetProps}
               accessibilityRole="button"
               accessibilityLabel={`Play marimba note ${bar.label}`}
               style={[
@@ -1115,10 +1396,10 @@ export const ZooBandGame: React.FC = () => {
                 },
                 active && {
                   transform: [{ scale: 0.94 }, { translateY: 4 }],
+                  borderBottomWidth: 3,
                 },
-                tap.webStyle,
+                WEB_STRUM_TARGET_STYLE,
               ]}
-              {...tap.webProps}
             >
               <View pointerEvents="none" style={styles.marimbaPeg} />
               <Text style={[styles.marimbaLabel, isTablet && { fontSize: 18 }]}>
@@ -1135,8 +1416,8 @@ export const ZooBandGame: React.FC = () => {
   const renderToysDeck = () => (
     <View style={[styles.padGrid, isTablet && styles.padGridTablet]}>
       {TOY_PADS.map((pad, idx) => {
-        const active = pressedId === pad.id;
-        const tap = makeInstantTapProps(() => {
+        const active = !!activeKeys[pad.id];
+        const targetProps = makeDeckTargetProps(pad.id, () => {
           soundEngine.unlock();
           soundEngine.playToySound(pad.id);
           pulseKey(pad.id);
@@ -1145,7 +1426,7 @@ export const ZooBandGame: React.FC = () => {
         return (
           <Pressable
             key={pad.id}
-            onPress={tap.onPress}
+            {...targetProps}
             accessibilityRole="button"
             accessibilityLabel={`Play ${pad.label}`}
             style={[
@@ -1159,9 +1440,8 @@ export const ZooBandGame: React.FC = () => {
                 transform: [{ scale: 0.93 }],
                 borderBottomWidth: 3,
               },
-              tap.webStyle,
+              WEB_STRUM_TARGET_STYLE,
             ]}
-            {...tap.webProps}
           >
             <View pointerEvents="none" style={{ alignItems: 'center', gap: 6 }}>
               <ToyPadArtSvg
@@ -1183,6 +1463,7 @@ export const ZooBandGame: React.FC = () => {
   );
 
   const renderActiveDeck = () => {
+    triggerMapRef.current = {};
     switch (instrument) {
       case 'piano':
         return renderPianoDeck();
@@ -1388,8 +1669,14 @@ export const ZooBandGame: React.FC = () => {
           })}
         </View>
 
-        {/* Lower Big Tactile Playable Instrument Deck */}
-        <View style={styles.deckArea}>{renderActiveDeck()}</View>
+        {/* Lower Big Tactile Playable Instrument Deck (tap or drag/strum across keys & strings!) */}
+        <View
+          ref={deckViewRef}
+          nativeID={DECK_CONTAINER_ID}
+          style={[styles.deckArea, WEB_DECK_SURFACE_STYLE]}
+        >
+          {renderActiveDeck()}
+        </View>
       </View>
     </View>
   );
@@ -1721,14 +2008,19 @@ const styles = StyleSheet.create({
   guitarStringsCol: {
     flex: 1,
     height: '100%',
-    justifyContent: 'space-evenly',
+    justifyContent: 'space-between',
     zIndex: 5,
   },
   guitarStringRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 5,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+  },
+  guitarStringRowActive: {
+    backgroundColor: 'rgba(255, 249, 214, 0.24)',
   },
   guitarPegBadge: {
     width: 28,
@@ -1749,6 +2041,13 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     borderWidth: 1,
     borderColor: 'rgba(74,53,37,0.35)',
+  },
+  guitarStringLineActive: {
+    borderColor: '#FFF5B8',
+    shadowColor: '#FFF5B8',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
   },
   strumBtn: {
     width: 84,
