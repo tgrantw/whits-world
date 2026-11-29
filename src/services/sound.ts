@@ -1002,7 +1002,6 @@ class SoundEngine {
         const lang = (v.lang || '').toLowerCase();
         let score = 0;
         if (lang === 'en-us' || lang === 'en_us') score += 20;
-        if (name.includes('ana')) score += 80;
         if (name.includes('natural') || name.includes('neural')) score += 60;
         if (name.includes('ava') || name.includes('emma') || name.includes('aria') || name.includes('jenny')) score += 45;
         if (name.includes('enhanced') || name.includes('premium')) score += 35;
@@ -1045,9 +1044,9 @@ class SoundEngine {
       } else {
         utter.lang = 'en-US';
       }
-      utter.rate = 1.04;
-      utter.pitch = 1.15;
-      utter.volume = 0.94;
+      utter.rate = 0.96;
+      utter.pitch = 1.0;
+      utter.volume = 0.92;
       synth.speak(utter);
     } catch {
       // Ignore Web Speech API restrictions on unsupported browsers

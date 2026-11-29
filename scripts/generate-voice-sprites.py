@@ -84,9 +84,9 @@ DEFAULT_OPENAI_INSTRUCTIONS = (
     "Never sound flat, stiff, or robotic."
 )
 
-DEFAULT_EDGE_VOICE = "en-US-AnaNeural"
-DEFAULT_EDGE_RATE = "+3%"
-DEFAULT_EDGE_PITCH = "+0Hz"  # Zero pitch shift avoids metallic vocoder artifacts
+DEFAULT_EDGE_VOICE = "en-US-AvaNeural"
+DEFAULT_EDGE_RATE = "-5%"
+DEFAULT_EDGE_PITCH = "+2Hz"
 
 PREVIEW_KEYS = [
     "hi friend",
@@ -439,10 +439,7 @@ def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
     for t in COLORING_TITLES:
         sprites["core"].append((t, f"{t}!"))
     for item in TOOLS_AND_STICKERS:
-        spoken = WHIT_EXCITED_OVERRIDES.get(
-            item, item if item.endswith("!") else f"{item}!"
-        )
-        sprites["core"].append((item, spoken))
+        sprites["core"].append((item, item if item.endswith("!") else f"{item}!"))
     for hat in WHIT_HATS:
         sprites["core"].append((hat, f"{hat}!"))
     for pp in PICNIC_PHRASES:
@@ -453,14 +450,11 @@ def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
         sprites["core"].append((f"Baby {na}!", f"Baby {na}!"))
         sprites["core"].append((f"Mama and Baby {na}!", f"Mama and Baby {na}!"))
     for bp in BUBBLE_AND_ACTION_PHRASES:
-        spoken = WHIT_EXCITED_OVERRIDES.get(
-            bp, bp if bp.endswith("!") else f"{bp}!"
-        )
-        sprites["core"].append((bp, spoken))
+        sprites["core"].append((bp, bp if bp.endswith("!") else f"{bp}!"))
     sprites["core"].extend([
-        ("Great job!", WHIT_EXCITED_OVERRIDES["Great job!"]),
-        ("Yes!", "Yay! Yes!"),
-        ("Try again!", "Oopsie! Try again!"),
+        ("Great job!", "Great job!"),
+        ("Yes!", "Yes!"),
+        ("Try again!", "Try again!"),
         ("ABC Sound Board!", "A, B, C Sound Board!"),
     ])
 
@@ -1136,8 +1130,8 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Custom OpenAI gpt-4o-mini-tts acting instructions.",
     )
-    parser.add_argument("--rate", default=DEFAULT_EDGE_RATE, help="Edge TTS rate (default: +3%%).")
-    parser.add_argument("--pitch", default=DEFAULT_EDGE_PITCH, help="Edge TTS pitch (default: +0Hz).")
+    parser.add_argument("--rate", default=DEFAULT_EDGE_RATE, help="Edge TTS rate (default: -5%%).")
+    parser.add_argument("--pitch", default=DEFAULT_EDGE_PITCH, help="Edge TTS pitch (default: +2Hz).")
     parser.add_argument("--concurrency", type=int, default=None, help="Max concurrent TTS requests.")
     parser.add_argument(
         "--preview",
