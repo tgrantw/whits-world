@@ -31,7 +31,10 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+scripts/voice-preview.mp3
+__pycache__/
 
 # typescript
 *.tsbuildinfo

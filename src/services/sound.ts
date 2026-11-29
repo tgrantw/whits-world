@@ -7,10 +7,11 @@ import {
 } from './voiceManifest';
 
 /**
- * Pure Web Audio API sound & Whit's excited kid neural voice engine for Whit's World.
- * - Studio-quality neural voice sprites (en-US-AnaNeural) decoded into Web Audio
- *   AudioBuffers for instant 0ms, natural excited kid speech across all 17 games.
- * - Gentle, warm marimba/xylophone tones designed specifically for 3-year-olds.
+ * Pure Web Audio API sound & Whit's excited kid voice engine for Whit's World.
+ * - Crisp 44.1kHz / 96kbps MP3 voice sprites (generated via ElevenLabs, OpenAI
+ *   gpt-4o-mini-tts, or Edge TTS) decoded into Web Audio AudioBuffers for instant
+ *   0ms speech across all 20 games.
+ * - Gentle, warm marimba/xylophone & multi-instrument synths designed for toddlers.
  * - No harsh buzzers or error sounds.
  * - Automatic natural-voice Web Speech API fallback if an unrecorded phrase is spoken.
  */
