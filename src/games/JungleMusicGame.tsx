@@ -383,9 +383,12 @@ export const JungleMusicGame: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [songId, difficulty]);
 
+  const winLockRef = useRef(false);
+
   const selectSong = useCallback(
     (nextId: SongId, nextDiff: Difficulty = difficulty) => {
       clearDemoTimers();
+      winLockRef.current = false;
       setSongId(nextId);
       setStepIdx(0);
       setWon(false);
@@ -409,7 +412,8 @@ export const JungleMusicGame: React.FC = () => {
       soundEngine.unlock();
       soundEngine.playAnimalSound(bar.animal);
       soundEngine.speakWord(getAnimalDisplayName(bar.animal));
-      setTimeout(() => soundEngine.playNote(bar.freq), 90);
+      const t = setTimeout(() => soundEngine.playNote(bar.freq), 90);
+      timersRef.current.push(t);
       collectSticker(bar.animal);
       setMusicianBursts((prev) => ({ ...prev, [bar.index]: Date.now() }));
     },
@@ -418,13 +422,14 @@ export const JungleMusicGame: React.FC = () => {
 
   const handleBarTap = useCallback(
     (bar: BandBar) => {
-      if (won) return;
+      if (won || winLockRef.current) return;
       soundEngine.unlock();
       soundEngine.playNote(bar.freq);
       setPressedBar({ index: bar.index, tick: Date.now() });
-      setTimeout(() => {
+      const pressT = setTimeout(() => {
         setPressedBar((prev) => (prev?.index === bar.index ? null : prev));
       }, 260);
+      timersRef.current.push(pressT);
 
       if (isFreeJam) {
         setMusicianBursts((prev) => ({ ...prev, [bar.index]: Date.now() }));
@@ -441,11 +446,13 @@ export const JungleMusicGame: React.FC = () => {
         collectSticker(bar.animal);
 
         if (nextStep >= currentSong.length) {
-          setTimeout(() => {
+          winLockRef.current = true;
+          const winT = setTimeout(() => {
             soundEngine.playWin();
             addStar(1);
             setWon(true);
           }, 420);
+          timersRef.current.push(winT);
         }
       }
     },

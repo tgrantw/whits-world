@@ -1,9 +1,14 @@
 import { Platform, ViewStyle } from 'react-native';
 
-// Shared module-level timestamp across all web touch handlers so:
+// Shared module-level timestamp for REAL web touch events (touchstart/touchend) so:
 // 1. A touchstart tap never double-fires via trailing pointerdown/click (~300ms later).
 // 2. Navigating from HomeScreen (TactileButton) into a game never ghost-clicks a card underneath.
 let lastInstantTouchAt = 0;
+
+// Separate module-level timestamp for mouse/stylus pointerdown so a single pointerdown
+// never double-fires via its own trailing synthetic click (even across re-renders),
+// while rapid consecutive mouse/stylus clicks and TactileButtons are NEVER blocked!
+let lastInstantPointerAt = 0;
 
 export function markWebTouchHandled(): void {
   lastInstantTouchAt = Date.now();
@@ -18,11 +23,12 @@ export function wasRecentWebTouch(windowMs = 550): boolean {
  * (color cards, number cards, countable animals, letter blocks, matching cards,
  * xylophone keys, drop slots, podiums, puzzle cells, animals).
  *
- * Tablet reliability guarantees:
- * - Fires at 0ms on `touchstart` (no waiting for touchend/click, so toddler finger
+ * Tablet & desktop reliability guarantees:
+ * - Touch fires at 0ms on `touchstart` (no waiting for touchend/click, so toddler finger
  *   wiggles, shrink transforms, or resting palms on the bezel NEVER drop taps).
  * - Mouse/stylus fires at 0ms on `pointerdown` (ignoring `pointerType === 'touch'`
- *   so Android Chrome never double-fires pointerdown + touchstart!).
+ *   so Android Chrome never double-fires pointerdown + touchstart), using a separate
+ *   pointer timestamp so rapid consecutive mouse/stylus clicks are NEVER swallowed!
  * - Uses `touchAction: 'none'` by default so mobile browsers never hesitate waiting for
  *   double-tap zoom or pan gestures. Pass `allowScroll: true` only inside ScrollViews.
  */
@@ -38,6 +44,7 @@ export function makeInstantTapProps(
   const onPress = () => {
     if (disabled || !onActivate) return;
     if (wasRecentWebTouch(600)) return;
+    if (Platform.OS === 'web' && Date.now() - lastInstantPointerAt < 400) return;
     onActivate();
   };
 
@@ -62,7 +69,7 @@ export function makeInstantTapProps(
         if (e.pointerType === 'touch') return;
         if (wasRecentWebTouch(600)) return;
         e.stopPropagation?.();
-        markWebTouchHandled();
+        lastInstantPointerAt = Date.now();
         onActivate();
       },
     },

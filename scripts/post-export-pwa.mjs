@@ -103,6 +103,28 @@ const swRegisterScript = `
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
+          var hadController = Boolean(navigator.serviceWorker.controller);
+          var pendingReload = false;
+          var reloading = false;
+
+          function triggerSafeReload() {
+            if (reloading) return;
+            reloading = true;
+            window.location.reload();
+          }
+
+          function checkDeferredReload() {
+            if (!pendingReload) return;
+            var hash = window.location.hash || '';
+            if (hash.indexOf('#game=') !== 0) {
+              triggerSafeReload();
+            }
+          }
+
+          window.addEventListener('hashchange', checkDeferredReload);
+          window.addEventListener('popstate', checkDeferredReload);
+          window.addEventListener('whits-home-ready', checkDeferredReload);
+
           navigator.serviceWorker
             .register('./sw.js', { updateViaCache: 'none' })
             .then(function (reg) {
@@ -117,17 +139,24 @@ const swRegisterScript = `
               document.addEventListener('visibilitychange', function () {
                 if (document.visibilityState === 'visible') {
                   reg.update().catch(function () {});
+                  checkDeferredReload();
                 }
               });
             })
             .catch(function () {});
 
-          // Smoothly switch to new version once downloaded in background
-          var reloading = false;
+          // Only reload when upgrading from an existing SW — never on first visit,
+          // and never mid-game (wait until the child returns to Home)!
           navigator.serviceWorker.addEventListener('controllerchange', function () {
-            if (!reloading) {
-              reloading = true;
-              window.location.reload();
+            if (!hadController) {
+              hadController = true;
+              return;
+            }
+            var hash = window.location.hash || '';
+            if (hash.indexOf('#game=') === 0) {
+              pendingReload = true;
+            } else {
+              triggerSafeReload();
             }
           });
         });

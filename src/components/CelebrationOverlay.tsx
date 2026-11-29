@@ -322,11 +322,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     if (!app) return;
     const lockedId = app.activeGame;
     app.goHome();
-    if (lockedId) {
-      app.openParentGate(lockedId);
-    } else {
-      app.openParentGate(null);
-    }
+    app.openParentGate(lockedId ?? null, true);
   };
 
   const handleWearNewHat = () => {

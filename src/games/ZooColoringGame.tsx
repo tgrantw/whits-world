@@ -927,12 +927,23 @@ export const ZooColoringGame: React.FC = () => {
   stampKindRef.current = selectedStamp;
   const celebratedRef = useRef(celebratedThisVisit);
   celebratedRef.current = celebratedThisVisit;
+  const celebTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearCelebTimers = useCallback(() => {
+    celebTimersRef.current.forEach(clearTimeout);
+    celebTimersRef.current = [];
+  }, []);
 
   useEffect(() => {
     return () => {
       if (savedToastTimerRef.current) clearTimeout(savedToastTimerRef.current);
+      clearCelebTimers();
     };
-  }, []);
+  }, [clearCelebTimers]);
+
+  useEffect(() => {
+    clearCelebTimers();
+  }, [page.id, clearCelebTimers]);
 
   // Persist artwork gently whenever fills, strokes, or stamps change
   useEffect(() => {
@@ -1005,14 +1016,19 @@ export const ZooColoringGame: React.FC = () => {
 
   const triggerPageMasterpiece = useCallback(
     (p: ColoringPageSpec) => {
+      // Synchronous ref guard prevents double-stars during rapid slide-fills
+      if (celebratedRef.current[p.id]) return;
+      celebratedRef.current = { ...celebratedRef.current, [p.id]: true };
       setCelebratedThisVisit((prev) => ({ ...prev, [p.id]: true }));
       setMasterpieceTick(Date.now());
       soundEngine.playWin();
-      setTimeout(() => soundEngine.playAnimalSound(p.animal), 280);
-      setTimeout(
+      clearCelebTimers();
+      const t1 = setTimeout(() => soundEngine.playAnimalSound(p.animal), 280);
+      const t2 = setTimeout(
         () => soundEngine.speakWord(`Great job! ${p.title}!`, { queue: true }),
         420
       );
+      celebTimersRef.current = [t1, t2];
       addStar(1);
       collectSticker(p.animal);
 
@@ -1024,7 +1040,24 @@ export const ZooColoringGame: React.FC = () => {
       });
       bouncePageJoyfully();
     },
-    [addStar, bouncePageJoyfully, collectSticker]
+    [addStar, bouncePageJoyfully, clearCelebTimers, collectSticker]
+  );
+
+  const checkMasterpieceProgress = useCallback(
+    (
+      p: ColoringPageSpec,
+      fills: Record<string, string>,
+      strokes: DrawStroke[]
+    ) => {
+      if (celebratedRef.current[p.id]) return;
+      const filledCount = Object.values(fills).filter(
+        (hex) => Boolean(hex) && hex !== PAPER_WHITE
+      ).length;
+      if (filledCount + Math.min(3, strokes.length) >= MASTERPIECE_GOAL) {
+        triggerPageMasterpiece(p);
+      }
+    },
+    [triggerPageMasterpiece]
   );
 
   // Main 2D Canvas Element & Instant Redraw (Fills + Crayon Strokes + Crisp Ink Overlay!)
@@ -1168,15 +1201,9 @@ export const ZooColoringGame: React.FC = () => {
       }));
 
       setBurstPos({ x: burstX, y: burstY, tick: Date.now() });
-
-      const filledCount = Object.values(nextFills).filter(
-        (hex) => Boolean(hex) && hex !== PAPER_WHITE
-      ).length;
-      if (filledCount >= MASTERPIECE_GOAL && !celebratedRef.current[curPage.id]) {
-        triggerPageMasterpiece(curPage);
-      }
+      checkMasterpieceProgress(curPage, nextFills, strokesRef.current);
     },
-    [nextActiveColor, redrawCanvas, triggerPageMasterpiece]
+    [checkMasterpieceProgress, nextActiveColor, redrawCanvas]
   );
 
   const hitTestRegionAt = useCallback(
@@ -1348,6 +1375,7 @@ export const ZooColoringGame: React.FC = () => {
             ],
           }));
           redrawCanvas(fillsRef.current, nextStrokes, null);
+          checkMasterpieceProgress(curPage, fillsRef.current, nextStrokes);
         }
       };
 
@@ -1400,6 +1428,7 @@ export const ZooColoringGame: React.FC = () => {
     },
     [
       applyRegionFill,
+      checkMasterpieceProgress,
       cleanupWin,
       getMaskPoint,
       hitTestRegionAt,
@@ -1530,7 +1559,6 @@ export const ZooColoringGame: React.FC = () => {
     setFillsByPage((prev) => ({ ...prev, [page.id]: {} }));
     setStrokesByPage((prev) => ({ ...prev, [page.id]: [] }));
     setStampsByPage((prev) => ({ ...prev, [page.id]: [] }));
-    setCelebratedThisVisit((prev) => ({ ...prev, [page.id]: false }));
   }, [fillsByPage, page.id, stampsByPage, strokesByPage]);
 
   const handleHearAnimal = useCallback(() => {

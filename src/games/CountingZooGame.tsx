@@ -305,11 +305,16 @@ export const CountingZooGame: React.FC = () => {
 
   const lockRef = useRef(false);
   const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animalSoundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearNextTimer = useCallback(() => {
     if (nextTimerRef.current) {
       clearTimeout(nextTimerRef.current);
       nextTimerRef.current = null;
+    }
+    if (animalSoundTimerRef.current) {
+      clearTimeout(animalSoundTimerRef.current);
+      animalSoundTimerRef.current = null;
     }
   }, []);
 
@@ -408,7 +413,12 @@ export const CountingZooGame: React.FC = () => {
       if (num === round.count) {
         lockRef.current = true;
         soundEngine.playMatch();
-        setTimeout(() => soundEngine.playAnimalSound(round.animal.kind), 180);
+        if (animalSoundTimerRef.current) clearTimeout(animalSoundTimerRef.current);
+        const animalKind = round.animal.kind;
+        animalSoundTimerRef.current = setTimeout(() => {
+          animalSoundTimerRef.current = null;
+          soundEngine.playAnimalSound(animalKind);
+        }, 180);
         soundEngine.speakWord(
           `${NUMBER_WORDS[num] || num}! ${num} ${animalLabel}!`
         );

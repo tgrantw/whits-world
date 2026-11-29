@@ -476,27 +476,40 @@ const FlatPictureSvg: React.FC<{ kind: string; size: number }> = React.memo(
 /** Renders the right-hand picture for Color, Number, or Letter matching */
 const RightPictureContent: React.FC<{
   item: MatchPairSpec;
+  cardW: number;
   cardH: number;
   isTablet: boolean;
-}> = React.memo(({ item, cardH, isTablet }) => {
+}> = React.memo(({ item, cardW, cardH, isTablet }) => {
   if (item.rightKind === 'color-art') {
-    const picSz = Math.round(cardH * 0.8);
+    const picSz = Math.round(Math.min(cardH * 0.8, (cardW - 24) * 0.88));
     return <FlatPictureSvg kind={item.colorArtId || 'red'} size={picSz} />;
   }
 
   if (item.rightKind === 'count-group') {
     const n = item.countNum || 1;
     const animal = item.countAnimal || 'duck';
-    const iconSz =
-      n === 1
-        ? Math.round(cardH * 0.72)
-        : n <= 3
-        ? Math.round(cardH * 0.5)
-        : n <= 6
-        ? Math.round(cardH * 0.38)
-        : Math.round(cardH * 0.32);
+    // Choose balanced grid dimensions that fit cleanly inside both cardW and cardH
+    const cols = n === 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    const rows = Math.ceil(n / cols);
+    const gap = isTablet ? 4 : 3;
+    // Account for card borders (9px), connector dot inset + horizontal padding (26px)
+    const availW = Math.max(60, cardW - 28);
+    const availH = Math.max(48, cardH - 16);
+    const maxByW = (availW - (cols - 1) * gap) / cols;
+    const maxByH = (availH - (rows - 1) * gap) / rows;
+    const iconSz = Math.max(
+      20,
+      Math.floor(Math.min(maxByW, maxByH, n === 1 ? cardH * 0.72 : cardH * 0.56))
+    );
+    const clusterMaxW = cols * iconSz + (cols - 1) * gap + 2;
+
     return (
-      <View style={styles.countCluster}>
+      <View
+        style={[
+          styles.countCluster,
+          { gap, maxWidth: Math.min(availW, clusterMaxW) },
+        ]}
+      >
         {Array.from({ length: n }, (_, i) => (
           <ZooExhibitAnimalSvg key={i} animal={animal} size={iconSz} />
         ))}
@@ -504,7 +517,7 @@ const RightPictureContent: React.FC<{
     );
   }
 
-  const picSz = Math.round(cardH * 0.64);
+  const picSz = Math.round(Math.min(cardH * 0.62, (cardW - 28) * 0.78));
   return (
     <View style={styles.letterPicCol}>
       {item.letterAnimal ? (
@@ -595,14 +608,19 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
     isUnlocked,
     canPlayFreeSample,
     openGame,
+    getSavedDifficulty,
   } = useApp();
   const { isTablet, isTabletLandscape, width, height } = useResponsive();
 
+  const initialGameId =
+    TOPIC_META.find((t) => t.id === initialTopic)?.gameId ?? 'color-line-match';
   const [topic, setTopic] = useState<LineMatchTopic>(initialTopic);
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty(initialGameId)
+  );
   const [roundSeed, setRoundSeed] = useState(0);
   const [board, setBoard] = useState<BoardRound>(() =>
-    buildBoardRound(initialTopic, 2, 0)
+    buildBoardRound(initialTopic, getSavedDifficulty(initialGameId), 0)
   );
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [selectedStart, setSelectedStart] = useState<{
@@ -642,6 +660,22 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
   isTabletRef.current = isTablet;
   const lastTouchAtRef = useRef(0);
   const winCleanupRef = useRef<(() => void) | null>(null);
+  const prevTopicRef = useRef<LineMatchTopic>(initialTopic);
+  const gameTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearGameTimers = useCallback(() => {
+    gameTimersRef.current.forEach(clearTimeout);
+    gameTimersRef.current = [];
+  }, []);
+
+  const scheduleGameTimer = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      gameTimersRef.current = gameTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    gameTimersRef.current.push(id);
+    return id;
+  }, []);
 
   const handleOuterRef = useCallback((node: React.ComponentRef<typeof View> | null) => {
     if (Platform.OS !== 'web') return;
@@ -657,7 +691,13 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
     }
   }, []);
 
-  useEffect(() => () => cleanupWinListeners(), [cleanupWinListeners]);
+  useEffect(
+    () => () => {
+      cleanupWinListeners();
+      clearGameTimers();
+    },
+    [cleanupWinListeners, clearGameTimers]
+  );
 
   // Fast 2D <canvas> renderer for matched curved ribbons + live dragged crayon line
   // Runs directly in touchmove with ZERO React re-renders!
@@ -790,19 +830,26 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
     redrawCanvas();
   }, [redrawCanvas]);
 
-  // Sync if user opens a different card from Home screen
+  // Sync only if initialTopic changes dynamically without a remount
   useEffect(() => {
+    if (prevTopicRef.current === initialTopic) return;
+    prevTopicRef.current = initialTopic;
     cleanupWinListeners();
+    clearGameTimers();
     activeLineRef.current = null;
     setActiveCardHighlight(null);
+    const nextGameId =
+      TOPIC_META.find((t) => t.id === initialTopic)?.gameId ?? 'color-line-match';
+    const nextDiff = getSavedDifficulty(nextGameId);
     setTopic(initialTopic);
+    setDifficulty(nextDiff);
     setMatchedIds([]);
     setSelectedStart(null);
     setFeedbackText(null);
     setWon(false);
     setRoundSeed(0);
-    setBoard(buildBoardRound(initialTopic, difficulty, 0));
-  }, [cleanupWinListeners, initialTopic]);
+    setBoard(buildBoardRound(initialTopic, nextDiff, 0));
+  }, [cleanupWinListeners, clearGameTimers, getSavedDifficulty, initialTopic]);
 
   useEffect(() => {
     const t1 = setTimeout(measureAllCards, 40);
@@ -816,6 +863,7 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
   const startNewBoard = useCallback(
     (nextTopic: LineMatchTopic, nextDiff: Difficulty, nextSeed: number) => {
       cleanupWinListeners();
+      clearGameTimers();
       activeLineRef.current = null;
       setActiveCardHighlight(null);
       setTopic(nextTopic);
@@ -829,7 +877,7 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
       setBoard(buildBoardRound(nextTopic, nextDiff, nextSeed));
       requestAnimationFrame(() => measureAllCards());
     },
-    [cleanupWinListeners, measureAllCards]
+    [cleanupWinListeners, clearGameTimers, measureAllCards]
   );
 
   const completePair = useCallback(
@@ -838,7 +886,8 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
       soundEngine.unlock();
       soundEngine.playMatch();
       if (pair.animalSound) {
-        setTimeout(() => soundEngine.playAnimalSound(pair.animalSound!), 180);
+        const animalKind = pair.animalSound;
+        scheduleGameTimer(() => soundEngine.playAnimalSound(animalKind), 180);
         collectSticker(pair.animalSound);
       }
       soundEngine.speakWord(pair.speakMatch);
@@ -853,14 +902,14 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
       redrawCanvas();
 
       if (nextMatched.length >= boardRef.current.leftItems.length) {
-        setTimeout(() => {
+        scheduleGameTimer(() => {
           soundEngine.playWin();
           addStar(1);
           setWon(true);
         }, 680);
       }
     },
-    [addStar, collectSticker, redrawCanvas]
+    [addStar, collectSticker, redrawCanvas, scheduleGameTimer]
   );
 
   /** Generous toddler-friendly nearest-card hit test */
@@ -1493,6 +1542,7 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
                   <View pointerEvents="none" style={styles.rightPicWrap}>
                     <RightPictureContent
                       item={item}
+                      cardW={cardW}
                       cardH={cardH}
                       isTablet={isTablet}
                     />
@@ -1681,6 +1731,8 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     paddingHorizontal: 10,
+    paddingVertical: 4,
+    overflow: 'hidden',
   },
   countCluster: {
     flexDirection: 'row',
@@ -1688,7 +1740,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    maxWidth: '90%',
   },
   letterPicCol: {
     alignItems: 'center',

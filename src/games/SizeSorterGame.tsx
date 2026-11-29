@@ -88,7 +88,7 @@ const PARADE_SETS: ParadeRound[] = [
     backdrop: STORYBOOK_ASSETS.bgSanctuary,
     animals: [
       { tier: 'tiny', animal: 'frog', svgSize: 48, podiumHeight: 24, dots: 1 },
-      { tier: 'small', animal: 'monkey', svgSize: 66, podiumHeight: 38, dots: 2 },
+      { tier: 'small', animal: 'panda', svgSize: 66, podiumHeight: 38, dots: 2 },
       { tier: 'medium', animal: 'lion', svgSize: 86, podiumHeight: 54, dots: 3 },
       { tier: 'big', animal: 'hippo', svgSize: 108, podiumHeight: 72, dots: 4 },
     ],

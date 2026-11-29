@@ -1071,6 +1071,13 @@ const LivingExhibitAnimal: React.FC<{
     ]).start();
   };
 
+  const tapSpeakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (tapSpeakTimerRef.current) clearTimeout(tapSpeakTimerRef.current);
+    };
+  }, []);
+
   return (
     <Animated.View style={{ transform: [{ translateY: extraMove }] }}>
       <AnimatedZooAnimal
@@ -1083,7 +1090,11 @@ const LivingExhibitAnimal: React.FC<{
           triggerPlayfulMove();
           soundEngine.playWoodTap();
           soundEngine.playAnimalSound(animal);
-          setTimeout(() => soundEngine.speakWord(ANIMAL_LABELS[animal]), 180);
+          if (tapSpeakTimerRef.current) clearTimeout(tapSpeakTimerRef.current);
+          tapSpeakTimerRef.current = setTimeout(() => {
+            tapSpeakTimerRef.current = null;
+            soundEngine.speakWord(ANIMAL_LABELS[animal]);
+          }, 180);
           onAnimalTap?.();
         }}
       >
@@ -1141,6 +1152,12 @@ export const ShapeSorterGame: React.FC = () => {
   const stageNodeRef = useRef<MeasurableNode>(null);
   const clueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearAudioTimers = useCallback(() => {
+    audioTimersRef.current.forEach(clearTimeout);
+    audioTimersRef.current = [];
+  }, []);
 
   const currentExhibit = ZOO_EXHIBITS[stageIdx % ZOO_EXHIBITS.length];
   const loopVariant = Math.floor(stageIdx / ZOO_EXHIBITS.length);
@@ -1152,11 +1169,13 @@ export const ShapeSorterGame: React.FC = () => {
     return () => {
       if (clueTimerRef.current) clearTimeout(clueTimerRef.current);
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      clearAudioTimers();
     };
-  }, []);
+  }, [clearAudioTimers]);
 
   const startStage = useCallback(
     (nextIdx: number, nextDiff: Difficulty = difficulty) => {
+      clearAudioTimers();
       const ex = ZOO_EXHIBITS[nextIdx % ZOO_EXHIBITS.length];
       const nextLoop = Math.floor(nextIdx / ZOO_EXHIBITS.length);
       setStageIdx(nextIdx);
@@ -1174,7 +1193,7 @@ export const ShapeSorterGame: React.FC = () => {
       setWon(false);
       setSurpriseBurst(null);
     },
-    [difficulty]
+    [clearAudioTimers, difficulty]
   );
 
   const handleDifficultyChange = useCallback(
@@ -1231,8 +1250,12 @@ export const ShapeSorterGame: React.FC = () => {
       soundEngine.playWoodSnap();
       if (spot) {
         collectSticker(spot.animal);
-        setTimeout(() => soundEngine.playAnimalSound(spot.animal), 130);
-        setTimeout(() => soundEngine.speakWord(ANIMAL_LABELS[spot.animal]), 360);
+        const sfxT = setTimeout(() => soundEngine.playAnimalSound(spot.animal), 130);
+        const speakT = setTimeout(
+          () => soundEngine.speakWord(ANIMAL_LABELS[spot.animal]),
+          360
+        );
+        audioTimersRef.current.push(sfxT, speakT);
       }
       setSelectedId(null);
       setClueItemId(null);

@@ -113,6 +113,10 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
   };
 
   const handleHoldStart = () => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
     setHolding(true);
     holdAnim.setValue(0);
     Animated.timing(holdAnim, {
@@ -122,6 +126,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
     }).start();
 
     holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null;
       setHolding(false);
       soundEngine.playSnap();
       onPassed();

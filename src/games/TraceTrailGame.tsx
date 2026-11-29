@@ -671,12 +671,14 @@ export const TraceTrailGame: React.FC = () => {
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueNextPromptRef = useRef(false);
+  const pendingWinRef = useRef(false);
 
   const clearAdvanceTimer = useCallback(() => {
     if (advanceTimerRef.current) {
       clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = null;
     }
+    pendingWinRef.current = false;
   }, []);
 
   const clearPromptTimer = useCallback(() => {
@@ -788,7 +790,10 @@ export const TraceTrailGame: React.FC = () => {
     const curGoal = getGoalCount(diffRef.current);
     clearAdvanceTimer();
     if (nextCount >= curGoal) {
+      pendingWinRef.current = true;
       advanceTimerRef.current = setTimeout(() => {
+        advanceTimerRef.current = null;
+        pendingWinRef.current = false;
         soundEngine.playWin();
         addStar(1);
         wonRef.current = true;
@@ -796,6 +801,7 @@ export const TraceTrailGame: React.FC = () => {
       }, 1250);
     } else {
       advanceTimerRef.current = setTimeout(() => {
+        advanceTimerRef.current = null;
         queueNextPromptRef.current = true;
         setGlyphIdx((prev) => prev + 1);
       }, 1850);
@@ -1363,6 +1369,7 @@ export const TraceTrailGame: React.FC = () => {
 
         <TactileButton
           onPress={() => {
+            if (pendingWinRef.current || wonRef.current) return;
             soundEngine.unlock();
             soundEngine.playCardFlip();
             resetCurrentGlyphState();
@@ -1507,6 +1514,7 @@ export const TraceTrailGame: React.FC = () => {
               <TactileButton
                 key={g.id}
                 onPress={() => {
+                  if (pendingWinRef.current || wonRef.current) return;
                   soundEngine.unlock();
                   soundEngine.playPop();
                   setGlyphIdx(idx);

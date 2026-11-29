@@ -595,13 +595,25 @@ function drawFishBasket(
  * - Direct non-passive touch & pointer sliding/tapping for 0ms tablet responsiveness.
  */
 export const ArcticCatchGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, bedtimeReached } = useApp();
   const { isTablet, width, height } = useResponsive();
 
   const [difficulty, setDifficulty] = useState<Difficulty>(2);
   const [buddyIdx, setBuddyIdx] = useState(0);
   const [caughtCount, setCaughtCount] = useState(0);
   const [won, setWon] = useState(false);
+
+  const bedtimeRef = useRef(bedtimeReached);
+  bedtimeRef.current = bedtimeReached;
+  const winTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearWinTimer = useCallback(() => {
+    if (winTimerRef.current) {
+      clearTimeout(winTimerRef.current);
+      winTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearWinTimer(), [clearWinTimer]);
 
   const [fieldSize, setFieldSize] = useState({
     w: Math.max(320, width),
@@ -700,26 +712,30 @@ export const ArcticCatchGame: React.FC = () => {
     }
   }, []);
 
-  const resetRound = useCallback((nextDiff: Difficulty, nextBuddyIdx: number) => {
-    const f = fieldRef.current;
-    setDifficulty(nextDiff);
-    setBuddyIdx(nextBuddyIdx % ARCTIC_BUDDIES.length);
-    setCaughtCount(0);
-    caughtRef.current = 0;
-    setWon(false);
-    wonRef.current = false;
+  const resetRound = useCallback(
+    (nextDiff: Difficulty, nextBuddyIdx: number) => {
+      clearWinTimer();
+      const f = fieldRef.current;
+      setDifficulty(nextDiff);
+      setBuddyIdx(nextBuddyIdx % ARCTIC_BUDDIES.length);
+      setCaughtCount(0);
+      caughtRef.current = 0;
+      setWon(false);
+      wonRef.current = false;
 
-    const s = simRef.current;
-    s.catcherX = f.w * 0.5;
-    s.targetX = f.w * 0.5;
-    s.catcherVx = 0;
-    s.items = [];
-    s.particles = [];
-    s.pops = [];
-    s.spawnTimer = 0.35;
-    s.catchBounceT = 99;
-    s.snowWiggleT = 99;
-  }, []);
+      const s = simRef.current;
+      s.catcherX = f.w * 0.5;
+      s.targetX = f.w * 0.5;
+      s.catcherVx = 0;
+      s.items = [];
+      s.particles = [];
+      s.pops = [];
+      s.spawnTimer = 0.35;
+      s.catchBounceT = 99;
+      s.snowWiggleT = 99;
+    },
+    [clearWinTimer]
+  );
 
   // Keep catcher inside bounds when screen resizes
   useEffect(() => {
@@ -868,6 +884,11 @@ export const ArcticCatchGame: React.FC = () => {
     let lastTs = performance.now();
 
     const step = (now: number) => {
+      if (bedtimeRef.current) {
+        lastTs = now;
+        rafId = requestAnimationFrame(step);
+        return;
+      }
       const dt = Math.min(0.035, Math.max(0.008, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1002,7 +1023,9 @@ export const ArcticCatchGame: React.FC = () => {
               if (nextCaught >= curCfg.goalCount) {
                 wonRef.current = true;
                 collectSticker(buddyRef.current.kind);
-                setTimeout(() => {
+                clearWinTimer();
+                winTimerRef.current = setTimeout(() => {
+                  winTimerRef.current = null;
                   soundEngine.playWin();
                   addStar(1);
                   setWon(true);

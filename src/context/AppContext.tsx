@@ -68,7 +68,7 @@ interface AppContextValue {
   openGame: (id: GameId, isFree: boolean) => void;
   launchPendingLockedGame: () => void;
   goHome: () => void;
-  openParentGate: (forLockedGame?: GameId | null) => void;
+  openParentGate: (forLockedGame?: GameId | null, bypassGuard?: boolean) => void;
   closeParentGate: () => void;
   onParentGatePassed: () => void;
   closePaywall: () => void;
@@ -267,24 +267,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
-  // Gentle Calm / Bedtime countdown timer
+  // Gentle Calm / Bedtime countdown timer (single stable interval, no side-effects inside state updater)
+  const bedtimeTicking =
+    bedtimeSecondsLeft !== null && bedtimeSecondsLeft > 0 && !bedtimeReached;
+
   useEffect(() => {
-    if (bedtimeSecondsLeft === null || bedtimeSecondsLeft <= 0 || bedtimeReached) {
-      return;
-    }
+    if (!bedtimeTicking) return;
     const id = setInterval(() => {
       setBedtimeSecondsLeft((prev) => {
-        if (prev === null) return null;
-        if (prev <= 1) {
-          setBedtimeReached(true);
-          soundEngine.playBedtimeLullaby();
-          return 0;
-        }
+        if (prev === null || prev <= 0) return prev;
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [bedtimeReached, bedtimeSecondsLeft]);
+  }, [bedtimeTicking]);
+
+  useEffect(() => {
+    if (bedtimeMinutes !== null && bedtimeSecondsLeft === 0 && !bedtimeReached) {
+      setBedtimeReached(true);
+      soundEngine.stopVoice();
+      soundEngine.playBedtimeLullaby();
+    }
+  }, [bedtimeMinutes, bedtimeSecondsLeft, bedtimeReached]);
 
   const markSampleUsedFor = useCallback((gameId: GameId) => {
     const today = todayStamp();
@@ -422,14 +426,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setStarJarVisible(false);
   }, []);
 
-  const openParentGate = useCallback((forLockedGame: GameId | null = null) => {
-    if (Date.now() - lastGoHomeAtRef.current < 450) return;
-    soundEngine.unlock();
-    soundEngine.playCardFlip();
-    setPendingLockedGame(forLockedGame);
-    setStatusMessage(null);
-    setParentGateVisible(true);
-  }, []);
+  const openParentGate = useCallback(
+    (forLockedGame: GameId | null = null, bypassGuard = false) => {
+      if (!bypassGuard && Date.now() - lastGoHomeAtRef.current < 450) return;
+      soundEngine.unlock();
+      soundEngine.playCardFlip();
+      setPendingLockedGame(forLockedGame);
+      setStatusMessage(null);
+      setParentGateVisible(true);
+    },
+    []
+  );
 
   const closeParentGate = useCallback(() => {
     setParentGateVisible(false);
@@ -529,7 +536,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   parentGateRef.current = parentGateVisible;
   const paywallRef = useRef(false);
   paywallRef.current = paywallVisible;
+  const bedtimeReachedRef = useRef(false);
+  bedtimeReachedRef.current = bedtimeReached;
   const historyGuardActiveRef = useRef(false);
+  const purchaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (purchaseTimerRef.current) {
+        clearTimeout(purchaseTimerRef.current);
+        purchaseTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -542,6 +561,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       const onPopState = () => {
         historyGuardActiveRef.current = false;
+        // Never allow back-navigation behind the calm Bedtime overlay
+        if (bedtimeReachedRef.current) {
+          window.history.pushState({ wwGuard: true }, '', '#bedtime');
+          historyGuardActiveRef.current = true;
+          return;
+        }
         if (paywallRef.current) {
           closePaywall();
         } else if (parentGateRef.current) {
@@ -557,6 +582,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (bedtimeReachedRef.current) {
+        return true;
+      }
       if (paywallRef.current) {
         closePaywall();
         return true;
@@ -580,7 +608,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const desiredHash = paywallVisible
+    const desiredHash = bedtimeReached
+      ? '#bedtime'
+      : paywallVisible
       ? '#parents'
       : parentGateVisible
       ? '#gate'
@@ -597,14 +627,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       } else if (window.location.hash !== desiredHash) {
         window.history.replaceState({ wwGuard: true }, '', desiredHash);
       }
-    } else if (window.location.hash) {
-      window.history.replaceState(
-        window.history.state,
-        '',
-        window.location.pathname + window.location.search
-      );
+    } else {
+      if (window.location.hash) {
+        window.history.replaceState(
+          window.history.state,
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+      window.dispatchEvent(new Event('whits-home-ready'));
     }
-  }, [activeGame, parentGateVisible, paywallVisible, starJarVisible]);
+  }, [activeGame, bedtimeReached, parentGateVisible, paywallVisible, starJarVisible]);
 
   const handlePurchaseUnlockAll = useCallback(async () => {
     setIsPurchasing(true);
@@ -618,7 +651,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsSampleSession(false);
         if (pendingLockedGame) {
           const target = pendingLockedGame;
-          setTimeout(() => {
+          if (purchaseTimerRef.current) clearTimeout(purchaseTimerRef.current);
+          purchaseTimerRef.current = setTimeout(() => {
+            purchaseTimerRef.current = null;
             setPaywallVisible(false);
             setPendingLockedGame(null);
             setStatusMessage(null);

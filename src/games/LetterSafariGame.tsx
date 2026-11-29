@@ -341,25 +341,38 @@ const LetterChoiceTile: React.FC<{
           },
         ]}
       >
-        <Text
-          style={[
-            styles.letterGlyph,
-            {
-              fontSize: size >= 145 ? 74 : size >= 115 ? 58 : 48,
-              color: item.text,
-            },
-          ]}
-        >
-          {item.letter}
-        </Text>
-        <Text
-          style={[
-            styles.lowercaseHint,
-            { fontSize: size >= 130 ? 22 : 17, color: item.border },
-          ]}
-        >
-          {item.letter.toLowerCase()}
-        </Text>
+        {(() => {
+          const upperFont = size >= 145 ? 68 : size >= 112 ? 52 : 42;
+          const lowerFont = size >= 130 ? 22 : size >= 104 ? 18 : 15;
+          return (
+            <>
+              <Text
+                style={[
+                  styles.letterGlyph,
+                  {
+                    fontSize: upperFont,
+                    lineHeight: Math.round(upperFont * 1.06),
+                    color: item.text,
+                  },
+                ]}
+              >
+                {item.letter}
+              </Text>
+              <Text
+                style={[
+                  styles.lowercaseHint,
+                  {
+                    fontSize: lowerFont,
+                    lineHeight: Math.round(lowerFont * 1.15),
+                    color: item.border,
+                  },
+                ]}
+              >
+                {item.letter.toLowerCase()}
+              </Text>
+            </>
+          );
+        })()}
 
         {celebrating && (
           <View style={styles.burstCenter}>
@@ -379,13 +392,17 @@ const LetterChoiceTile: React.FC<{
  * - Mode 2 (`ABC Board`): Interactive 26-letter A–Z Sound Board with instant 0ms tap-to-hear!
  */
 export const LetterSafariGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
   const [mode, setMode] = useState<LetterMode>('play');
-  const [difficulty, setDifficulty] = useState<Difficulty>(1);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('letter-safari')
+  );
   const [score, setScore] = useState(0);
-  const [round, setRound] = useState<LetterRound>(() => buildLetterRound(1));
+  const [round, setRound] = useState<LetterRound>(() =>
+    buildLetterRound(getSavedDifficulty('letter-safari'))
+  );
   const [misses, setMisses] = useState(0);
   const [wiggleMap, setWiggleMap] = useState<Record<string, number>>({});
   const [celebratingLetter, setCelebratingLetter] = useState<string | null>(null);
@@ -399,12 +416,17 @@ export const LetterSafariGame: React.FC = () => {
   const lockRef = useRef(false);
   const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animalSoundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueNextPromptRef = useRef(false);
 
   const clearNextTimer = useCallback(() => {
     if (nextTimerRef.current) {
       clearTimeout(nextTimerRef.current);
       nextTimerRef.current = null;
+    }
+    if (animalSoundTimerRef.current) {
+      clearTimeout(animalSoundTimerRef.current);
+      animalSoundTimerRef.current = null;
     }
   }, []);
 
@@ -480,7 +502,12 @@ export const LetterSafariGame: React.FC = () => {
         lockRef.current = true;
         soundEngine.playMatch();
         if (chosen.animal) {
-          setTimeout(() => soundEngine.playAnimalSound(chosen.animal!), 180);
+          if (animalSoundTimerRef.current) clearTimeout(animalSoundTimerRef.current);
+          const animalKind = chosen.animal;
+          animalSoundTimerRef.current = setTimeout(() => {
+            animalSoundTimerRef.current = null;
+            soundEngine.playAnimalSound(animalKind);
+          }, 180);
           collectSticker(chosen.animal);
         }
         soundEngine.speakWord(`${chosen.letter}! ${chosen.letter} is for ${chosen.word}!`);
@@ -543,7 +570,7 @@ export const LetterSafariGame: React.FC = () => {
     ? 140
     : choiceCount === 3
     ? 104
-    : 82;
+    : 122;
 
   return (
     <View style={styles.container}>
@@ -583,6 +610,10 @@ export const LetterSafariGame: React.FC = () => {
 
           <TactileButton
             onPress={() => {
+              clearNextTimer();
+              clearPromptTimer();
+              lockRef.current = false;
+              setCelebratingLetter(null);
               soundEngine.playPop();
               soundEngine.speakWord('ABC Sound Board!');
               setMode('board');
@@ -679,7 +710,16 @@ export const LetterSafariGame: React.FC = () => {
           </View>
 
           {/* Big Wooden Letter Blocks */}
-          <View style={[styles.choicesRow, isTablet && { gap: 20 }]}>
+          <View
+            style={[
+              styles.choicesRow,
+              isTablet
+                ? { gap: 20 }
+                : choiceCount === 4
+                ? { maxWidth: 276, gap: 14 }
+                : null,
+            ]}
+          >
             {round.choices.map((item) => (
               <LetterChoiceTile
                 key={`${round.target.letter}-${item.letter}`}
@@ -941,11 +981,10 @@ const styles = StyleSheet.create({
   },
   letterGlyph: {
     fontWeight: '900',
-    lineHeight: 76,
   },
   lowercaseHint: {
     fontWeight: '800',
-    marginTop: -6,
+    marginTop: -2,
     opacity: 0.78,
   },
   burstCenter: {

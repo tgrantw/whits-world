@@ -645,7 +645,7 @@ const StageBandmate: React.FC<{
  * backing beats alongside Whit & 4 animated zoo bandmates!
  */
 export const ZooBandGame: React.FC = () => {
-  const { addStar, collectSticker } = useApp();
+  const { addStar, collectSticker, bedtimeReached } = useApp();
   const { isTablet, isTabletLandscape, height: screenH } = useResponsive();
 
   const [instrument, setInstrument] = useState<InstrumentId>('piano');
@@ -667,6 +667,7 @@ export const ZooBandGame: React.FC = () => {
   const strumWaveTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const whitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const partyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const starToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Unified strumming & glissando state (supports multi-touch and mouse drag across all 6 decks)
   const deckViewRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -696,6 +697,7 @@ export const ZooBandGame: React.FC = () => {
       clearAllActiveKeys();
       if (whitTimerRef.current) clearTimeout(whitTimerRef.current);
       if (partyTimerRef.current) clearTimeout(partyTimerRef.current);
+      if (starToastTimerRef.current) clearTimeout(starToastTimerRef.current);
     };
   }, [clearAllActiveKeys]);
 
@@ -891,7 +893,7 @@ export const ZooBandGame: React.FC = () => {
 
   // Live backing drum beat loop
   useEffect(() => {
-    if (activeBeat === 'off') {
+    if (activeBeat === 'off' || bedtimeReached) {
       setBeatStep(0);
       return;
     }
@@ -913,7 +915,7 @@ export const ZooBandGame: React.FC = () => {
     triggerStep();
     const interval = setInterval(triggerStep, stepMs);
     return () => clearInterval(interval);
-  }, [activeBeat]);
+  }, [activeBeat, bedtimeReached]);
 
   const removeNote = useCallback((id: number) => {
     setFloatingNotes((prev) => prev.filter((n) => n.id !== id));
@@ -964,7 +966,11 @@ export const ZooBandGame: React.FC = () => {
         setWhitMood('cheer');
         soundEngine.playStarCollect(3);
         soundEngine.speakWord('You earned a star!', { queue: true });
-        setTimeout(() => setStarToastVisible(false), 3000);
+        if (starToastTimerRef.current) clearTimeout(starToastTimerRef.current);
+        starToastTimerRef.current = setTimeout(() => {
+          starToastTimerRef.current = null;
+          setStarToastVisible(false);
+        }, 3000);
       }
     },
     [addStar, spawnNote]

@@ -101,6 +101,10 @@ export const BedtimeModal: React.FC = () => {
   }, []);
 
   const beginHold = (action: 'snooze' | 'off') => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
     setHoldingAction(action);
     holdAnim.setValue(0);
     Animated.timing(holdAnim, {
@@ -110,6 +114,7 @@ export const BedtimeModal: React.FC = () => {
     }).start();
 
     holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null;
       setHoldingAction(null);
       holdAnim.setValue(0);
       if (action === 'snooze') {

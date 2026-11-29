@@ -320,6 +320,12 @@ export const JunglePicnicGame: React.FC = () => {
   const guestTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextOrderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearAudioTimers = useCallback(() => {
+    audioTimersRef.current.forEach(clearTimeout);
+    audioTimersRef.current = [];
+  }, []);
 
   const guest = PICNIC_GUESTS[guestIdx % PICNIC_GUESTS.length];
   const goalCount = getGoalCount(difficulty);
@@ -364,14 +370,16 @@ export const JunglePicnicGame: React.FC = () => {
       if (guestTimerRef.current) clearTimeout(guestTimerRef.current);
       if (nextOrderTimerRef.current) clearTimeout(nextOrderTimerRef.current);
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      clearAudioTimers();
     };
-  }, []);
+  }, [clearAudioTimers]);
 
   const startFreshGame = useCallback(
     (nextDiff: Difficulty, nextGuestIdx: number) => {
       if (whitTimerRef.current) clearTimeout(whitTimerRef.current);
       if (guestTimerRef.current) clearTimeout(guestTimerRef.current);
       if (nextOrderTimerRef.current) clearTimeout(nextOrderTimerRef.current);
+      clearAudioTimers();
 
       const safeGuestIdx = nextGuestIdx % PICNIC_GUESTS.length;
       const nextGuest = PICNIC_GUESTS[safeGuestIdx];
@@ -385,7 +393,7 @@ export const JunglePicnicGame: React.FC = () => {
       setHintActive(false);
       setWon(false);
     },
-    []
+    [clearAudioTimers]
   );
 
   const completeMatchedFeed = useCallback(
@@ -410,11 +418,12 @@ export const JunglePicnicGame: React.FC = () => {
         guestTimerRef.current = setTimeout(() => setGuestState('idle'), 1050);
       }
 
-      setTimeout(() => {
+      const yumT = setTimeout(() => {
         soundEngine.playYumSparkle();
         soundEngine.playAnimalSound(recipientAnimal);
         soundEngine.speakWord(`Yum! ${treat.label}!`);
       }, 210);
+      audioTimersRef.current.push(yumT);
 
       const nextCompleted = ordersCompleted + 1;
       setOrdersCompleted(nextCompleted);
@@ -602,7 +611,11 @@ export const JunglePicnicGame: React.FC = () => {
     soundEngine.unlock();
     soundEngine.playPop();
     soundEngine.speakWord(nextGuest.name);
-    setTimeout(() => soundEngine.playAnimalSound(nextGuest.animal), 100);
+    const guestSfxT = setTimeout(
+      () => soundEngine.playAnimalSound(nextGuest.animal),
+      100
+    );
+    audioTimersRef.current.push(guestSfxT);
     setGuestIdx(idx);
     collectSticker(nextGuest.animal);
     setGuestState('celebrate');

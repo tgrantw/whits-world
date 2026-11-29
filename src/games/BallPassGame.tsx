@@ -465,8 +465,10 @@ function drawMushroomBumper(
  *   slingshot, and direct dribble controls at a calm, joyful toddler pace.
  */
 export const BallPassGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, bedtimeReached } = useApp();
   const { isTablet, isTabletLandscape, width, height } = useResponsive();
+  const bedtimeRef = useRef(bedtimeReached);
+  bedtimeRef.current = bedtimeReached;
 
   const [difficulty, setDifficulty] = useState<Difficulty>(2);
   const [roundSeed, setRoundSeed] = useState(0);
@@ -545,12 +547,15 @@ export const BallPassGame: React.FC = () => {
   });
 
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const extraTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const clearTimers = useCallback(() => {
     if (advanceTimerRef.current) {
       clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = null;
     }
+    extraTimersRef.current.forEach(clearTimeout);
+    extraTimersRef.current = [];
   }, []);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
@@ -655,12 +660,13 @@ export const BallPassGame: React.FC = () => {
       resetBallToWhit();
 
       if (nextScored >= GOALS_TO_WIN) {
-        setTimeout(() => {
+        const winT = setTimeout(() => {
           soundEngine.playWin();
           addStar(1);
           whitCheerUntilRef.current = performance.now() + 3000;
           setWon(true);
         }, 380);
+        extraTimersRef.current.push(winT);
       }
     },
     [addStar, resetBallToWhit]
@@ -731,7 +737,8 @@ export const BallPassGame: React.FC = () => {
 
       soundEngine.playGoalCheer();
       soundEngine.speakWord(`Goal! ${getAnimalDisplayName(animal)}!`);
-      setTimeout(() => soundEngine.playAnimalSound(animal), 160);
+      const sfxT = setTimeout(() => soundEngine.playAnimalSound(animal), 160);
+      extraTimersRef.current.push(sfxT);
       collectSticker(animal);
 
       aimRef.current = null;
@@ -1304,6 +1311,11 @@ export const BallPassGame: React.FC = () => {
     };
 
     const step = (now: number) => {
+      if (bedtimeRef.current) {
+        lastTs = now;
+        rafId = requestAnimationFrame(step);
+        return;
+      }
       const dt = Math.min(0.032, Math.max(0.008, (now - lastTs) / 1000));
       lastTs = now;
 
