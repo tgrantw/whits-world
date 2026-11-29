@@ -742,12 +742,14 @@ export const StarJarModal: React.FC = () => {
               /* Living 24-Animal Zoo Sticker Album across 6 Worlds */
               <View style={styles.albumWrap}>
                 <View style={styles.albumBanner}>
-                  <StarIcon size={18} color={COLORS.sunGold} />
-                  <Text style={styles.albumBannerText}>
-                    {collectedCount >= TOTAL_STICKER_COUNT
-                      ? 'You collected every friend across all 6 worlds! Tap any animal to hear them!'
-                      : `Play games to collect all ${TOTAL_STICKER_COUNT} friends across 6 worlds! Tap collected animals to hear them!`}
-                  </Text>
+                  <View style={styles.albumBannerHeader}>
+                    <StarIcon size={18} color={COLORS.sunGold} />
+                    <Text style={styles.albumBannerText}>
+                      {collectedCount >= TOTAL_STICKER_COUNT
+                        ? 'You collected every friend across all 6 worlds! Tap any animal to hear them!'
+                        : `Play games to collect all ${TOTAL_STICKER_COUNT} friends across 6 worlds! Tap collected animals to hear them!`}
+                    </Text>
+                  </View>
                   <TactileButton
                     onPress={() => {
                       soundEngine.unlock();
@@ -756,11 +758,16 @@ export const StarJarModal: React.FC = () => {
                       openGame('zoo-playground', true);
                     }}
                     accessibilityLabel="Play with your stickers in Zoo Playground"
-                    style={{ marginTop: 10 }}
+                    style={styles.playgroundCtaWrap}
                   >
-                    <View style={[styles.playgroundCta, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-                      <StoryIcon name="leaf" size={16} />
-                      <Text style={styles.playgroundCtaText}>
+                    <View style={styles.playgroundCta}>
+                      <StoryIcon name="leaf" size={isTablet ? 16 : 15} />
+                      <Text
+                        style={[
+                          styles.playgroundCtaText,
+                          !isTablet && { fontSize: 12.5 },
+                        ]}
+                      >
                         Play With Stickers in Zoo Playground!
                       </Text>
                     </View>
@@ -1150,22 +1157,27 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   albumBanner: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 10,
+    backgroundColor: '#FFF7DF',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: '#EBD494',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  albumBannerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFF7DF',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#EBD494',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
   },
   albumBannerText: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.woodDark,
-    lineHeight: 17,
+    lineHeight: 18,
   },
   habitatSection: {
     borderRadius: 22,
@@ -1225,20 +1237,29 @@ const styles = StyleSheet.create({
   stickerLabelLocked: {
     color: COLORS.inkMuted,
   },
+  playgroundCtaWrap: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 360,
+  },
   playgroundCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     backgroundColor: COLORS.emerald,
     borderRadius: 16,
     borderWidth: 2.5,
     borderColor: '#1E5E2B',
     borderBottomWidth: 5,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
   playgroundCtaText: {
+    flexShrink: 1,
     fontSize: 13.5,
     fontWeight: '900',
     color: '#FFFFFF',
+    textAlign: 'center',
   },
 });
