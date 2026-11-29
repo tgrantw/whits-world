@@ -1,18 +1,20 @@
 import { ImageSourcePropType } from 'react-native';
+import type { GameId } from '../theme';
 
 /**
- * Centralized static asset registry for Whit's World storybook PNG illustrations.
+ * Centralized static asset registry for Whit's World storybook illustrations.
  * Bundled locally via static `require()` calls (100% offline & App Store ready).
  *
- * Complete Warm Watercolor & Gouache Illustration Set (34 Bundled PNGs):
+ * Complete Warm Watercolor & Gouache Illustration Set:
  * - 7 Backdrops: bg-home.png, bg-clearing.png, bg-aquarium.png, bg-savanna.png,
  *                bg-sanctuary.png, bg-arctic.png, bg-farm.png
- * - Mascot Frames: whit-idle.png, whit-blink.png, whit-cheer.png
+ * - Mascot Frames: whit-idle.png, whit-blink.png, whit-cheer.png, etc.
  * - Props: jungle-ball.png
  * - All 24 Animals: monkey, toucan, gorilla, frog, lion, elephant, giraffe,
  *                   panda, zebra, hippo, tiger, flamingo, whale, octopus,
  *                   turtle, clownfish, penguin, polarbear, seal, puffin,
  *                   cow, pig, duck, sheep
+ * - All 20 Main-Menu Game Icons: game-icon-<gameId>.jpg
  */
 
 export const STORYBOOK_ASSETS = {
@@ -73,4 +75,27 @@ export const STORYBOOK_COLORING_PAGES: Record<string, ImageSourcePropType> = {
   frog: require('../../assets/images/coloring-frog.png') as ImageSourcePropType,
   panda: require('../../assets/images/coloring-panda.png') as ImageSourcePropType,
   turtle: require('../../assets/images/coloring-turtle.png') as ImageSourcePropType,
+};
+
+export const STORYBOOK_GAME_ICONS: Record<GameId, ImageSourcePropType> = {
+  'zoo-coloring': require('../../assets/images/game-icon-zoo-coloring.jpg') as ImageSourcePropType,
+  'zoo-playground': require('../../assets/images/game-icon-zoo-playground.jpg') as ImageSourcePropType,
+  'zoo-band': require('../../assets/images/game-icon-zoo-band.jpg') as ImageSourcePropType,
+  'trace-trail': require('../../assets/images/game-icon-trace-trail.jpg') as ImageSourcePropType,
+  'shape-sorter': require('../../assets/images/game-icon-shape-sorter.jpg') as ImageSourcePropType,
+  'color-match': require('../../assets/images/game-icon-color-match.jpg') as ImageSourcePropType,
+  'jungle-music': require('../../assets/images/game-icon-jungle-music.jpg') as ImageSourcePropType,
+  'color-line-match': require('../../assets/images/game-icon-color-line-match.jpg') as ImageSourcePropType,
+  'bubble-pop': require('../../assets/images/game-icon-bubble-pop.jpg') as ImageSourcePropType,
+  'ball-pass': require('../../assets/images/game-icon-ball-pass.jpg') as ImageSourcePropType,
+  'number-count': require('../../assets/images/game-icon-number-count.jpg') as ImageSourcePropType,
+  'letter-safari': require('../../assets/images/game-icon-letter-safari.jpg') as ImageSourcePropType,
+  'jungle-picnic': require('../../assets/images/game-icon-jungle-picnic.jpg') as ImageSourcePropType,
+  'jungle-jigsaw': require('../../assets/images/game-icon-jungle-jigsaw.jpg') as ImageSourcePropType,
+  'animal-peekaboo': require('../../assets/images/game-icon-animal-peekaboo.jpg') as ImageSourcePropType,
+  'number-line-match': require('../../assets/images/game-icon-number-line-match.jpg') as ImageSourcePropType,
+  'letter-line-match': require('../../assets/images/game-icon-letter-line-match.jpg') as ImageSourcePropType,
+  'baby-match': require('../../assets/images/game-icon-baby-match.jpg') as ImageSourcePropType,
+  'size-sorter': require('../../assets/images/game-icon-size-sorter.jpg') as ImageSourcePropType,
+  'arctic-catch': require('../../assets/images/game-icon-arctic-catch.jpg') as ImageSourcePropType,
 };

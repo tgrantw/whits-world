@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { STORYBOOK_ASSETS } from '../assets/assetMap';
+import { STORYBOOK_GAME_ICONS } from '../assets/assetMap';
 import { useApp } from '../context/AppContext';
 import { useResponsive } from '../hooks/useResponsive';
 import {
@@ -23,13 +23,10 @@ import {
   UNLOCK_PRICE_DISPLAY,
   UNLOCK_PRODUCT_ID,
 } from '../theme';
-import { CrownIcon, JungleBushCoverSvg, StarIcon } from './JungleArt';
-import { PicnicTreatSvg } from './PicnicTreats';
+import { CrownIcon, StarIcon } from './JungleArt';
 import { StoryIcon, StoryIconName } from './StorybookIcons';
 import { TactileButton } from './TactileButton';
 import { WhitMascot } from './WhitMascot';
-import { ZooAnimalSvg } from './ZooAnimalsArt';
-import { ZooExhibitAnimalSvg } from './ZooExhibitAnimals';
 
 const TOTAL_ZOO_FRIENDS = 24;
 
@@ -60,142 +57,13 @@ function formatCountdown(secs: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-const ShowcaseArt: React.FC<{ id: GameId }> = ({ id }) => {
-  switch (id) {
-    case 'ball-pass':
-      return (
-        <View style={styles.artRow}>
-          <ZooExhibitAnimalSvg animal="lion" size={40} />
-          <View style={styles.miniBallClip}>
-            <Image
-              source={STORYBOOK_ASSETS.jungleBall}
-              style={{ width: 24, height: 24 }}
-              resizeMode="cover"
-            />
-          </View>
-        </View>
-      );
-    case 'animal-peekaboo':
-      return (
-        <View style={styles.artStack}>
-          <View style={{ marginBottom: -12 }}>
-            <ZooExhibitAnimalSvg animal="monkey" size={30} />
-          </View>
-          <JungleBushCoverSvg size={40} />
-        </View>
-      );
-    case 'size-sorter':
-      return (
-        <View style={styles.artBottomRow}>
-          <ZooExhibitAnimalSvg animal="frog" size={24} />
-          <ZooExhibitAnimalSvg animal="elephant" size={40} />
-        </View>
-      );
-    case 'baby-match':
-      return (
-        <View style={styles.artBottomRow}>
-          <ZooExhibitAnimalSvg animal="giraffe" size={42} />
-          <ZooExhibitAnimalSvg animal="panda" size={28} />
-        </View>
-      );
-    case 'arctic-catch':
-      return (
-        <View style={styles.artBottomRow}>
-          <ZooExhibitAnimalSvg animal="penguin" size={38} />
-          <ZooExhibitAnimalSvg animal="seal" size={30} />
-        </View>
-      );
-    case 'jungle-picnic':
-      return (
-        <View style={styles.artRow}>
-          <PicnicTreatSvg treat="banana" size={26} />
-          <ZooExhibitAnimalSvg animal="gorilla" size={38} />
-        </View>
-      );
-    case 'jungle-jigsaw':
-      return (
-        <View style={styles.artRow}>
-          <ZooAnimalSvg animal="giraffe" size={40} />
-        </View>
-      );
-    case 'letter-safari':
-      return (
-        <View style={styles.artRow}>
-          <View style={[styles.miniLetterTile, { backgroundColor: '#FFE5E2', borderColor: '#C94A42' }]}>
-            <Text style={[styles.miniLetterText, { color: '#A6322B' }]}>A</Text>
-          </View>
-          <View style={[styles.miniLetterTile, { backgroundColor: '#E1F7DE', borderColor: '#38823D' }]}>
-            <Text style={[styles.miniLetterText, { color: '#28642C' }]}>B</Text>
-          </View>
-        </View>
-      );
-    case 'number-line-match':
-      return (
-        <View style={styles.artRow}>
-          <View style={[styles.miniLetterTile, { backgroundColor: '#EEF9FF', borderColor: '#2A7CA8' }]}>
-            <Text style={[styles.miniLetterText, { color: '#1D6E9C' }]}>3</Text>
-          </View>
-          <ZooExhibitAnimalSvg animal="duck" size={30} />
-        </View>
-      );
-    case 'letter-line-match':
-      return (
-        <View style={styles.artRow}>
-          <View style={[styles.miniLetterTile, { backgroundColor: '#F5EFFF', borderColor: '#6A44A3' }]}>
-            <Text style={[styles.miniLetterText, { color: '#60389C' }]}>L</Text>
-          </View>
-          <ZooExhibitAnimalSvg animal="lion" size={32} />
-        </View>
-      );
-    case 'trace-trail':
-      return (
-        <View style={styles.artRow}>
-          <View style={[styles.miniLetterTile, { backgroundColor: '#FFF6D6', borderColor: '#C47E22' }]}>
-            <Text style={[styles.miniLetterText, { color: '#C96612' }]}>A</Text>
-          </View>
-          <View style={[styles.miniLetterTile, { backgroundColor: '#EBF9F0', borderColor: '#2E8C54' }]}>
-            <Text style={[styles.miniLetterText, { color: '#1F7A42' }]}>1</Text>
-          </View>
-        </View>
-      );
-    case 'zoo-playground':
-      return (
-        <View style={styles.artRow}>
-          <ZooExhibitAnimalSvg animal="gorilla" size={34} />
-          <ZooExhibitAnimalSvg animal="elephant" size={32} />
-        </View>
-      );
-    case 'zoo-band':
-      return (
-        <View style={styles.artRow}>
-          <ZooExhibitAnimalSvg animal="monkey" size={32} />
-          <ZooExhibitAnimalSvg animal="elephant" size={32} />
-        </View>
-      );
-    case 'jungle-music':
-    default:
-      return (
-        <View style={styles.artStack}>
-          <ZooExhibitAnimalSvg animal="toucan" size={32} />
-          <View style={styles.xyloMiniRow}>
-            {['#DF5D56', '#DF7248', '#F2C34C', '#56A962', '#4DAAD8'].map(
-              (c, i) => (
-                <View
-                  key={i}
-                  style={{
-                    width: 7,
-                    height: 14 - i * 1.4,
-                    borderRadius: 3,
-                    backgroundColor: c,
-                  }}
-                />
-              )
-            )}
-          </View>
-        </View>
-      );
-  }
-};
+const ShowcaseArt: React.FC<{ id: GameId }> = ({ id }) => (
+  <Image
+    source={STORYBOOK_GAME_ICONS[id]}
+    style={styles.showcaseArtImg}
+    resizeMode="cover"
+  />
+);
 
 /**
  * Parent Corner 2.0 & Full Zoo Pack Showcase Modal.
@@ -980,54 +848,18 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   showcaseArtBox: {
-    width: 66,
+    width: 69,
     height: 46,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  artRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  miniBallClip: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginTop: 10,
-    marginLeft: -4,
-  },
-  artStack: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  artBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  xyloMiniRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 2.5,
-    marginTop: -3,
-  },
-  miniLetterTile: {
-    width: 24,
-    height: 28,
-    borderRadius: 7,
     borderWidth: 1.8,
+    borderColor: 'rgba(74, 53, 37, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  miniLetterText: {
-    fontSize: 15,
-    fontWeight: '900',
+  showcaseArtImg: {
+    width: '100%',
+    height: '100%',
   },
   showcaseCopy: {
     flex: 1,

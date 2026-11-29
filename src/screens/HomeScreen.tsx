@@ -10,27 +10,19 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
-import { STORYBOOK_ASSETS } from '../assets/assetMap';
-import {
-  AnimatedZooAnimal,
-  getAnimalWeight,
-} from '../components/AnimatedZooAnimal';
+import { STORYBOOK_GAME_ICONS } from '../assets/assetMap';
 import { WhitMascot } from '../components/WhitMascot';
 import { StoryIcon } from '../components/StorybookIcons';
 import {
   CrownIcon,
   FullscreenIcon,
-  JungleBushCoverSvg,
   LockIcon,
   SoundIcon,
   StarIcon,
   WoodenSignpostSvg,
 } from '../components/JungleArt';
-import { PicnicTreatSvg } from '../components/PicnicTreats';
 import { MiniStarJarIcon } from '../components/StarJarModal';
 import { TactileButton } from '../components/TactileButton';
-import { ZooAnimalSvg } from '../components/ZooAnimalsArt';
-import { ZooExhibitAnimalSvg } from '../components/ZooExhibitAnimals';
 import { useApp } from '../context/AppContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { soundEngine } from '../services/sound';
@@ -366,588 +358,16 @@ const AnimatedSignpost: React.FC<{ width: number; height: number; fontSize?: num
   );
 };
 
-const GameCardPreview: React.FC<{ id: GameId; scale?: number }> = ({
-  id,
-  scale = 1,
-}) => {
-  const s = (n: number) => Math.round(n * scale);
-  switch (id) {
-    case 'shape-sorter':
-      return (
-        <View style={styles.previewRow}>
-          <AnimatedZooAnimal size={s(54)} seed={1} weight={getAnimalWeight('toucan')}>
-            <ZooExhibitAnimalSvg animal="toucan" size={s(54)} />
-          </AnimatedZooAnimal>
-          <View style={{ marginTop: s(2) }}>
-            <AnimatedZooAnimal size={s(58)} seed={2} weight={getAnimalWeight('monkey')}>
-              <ZooExhibitAnimalSvg animal="monkey" size={s(58)} />
-            </AnimatedZooAnimal>
-          </View>
-        </View>
-      );
-    case 'jungle-jigsaw': {
-      const qSize = s(34);
-      return (
-        <View style={styles.jigsawFrameMini}>
-          <View style={{ gap: 2 }}>
-            <View style={{ flexDirection: 'row', gap: 2 }}>
-              <View style={[styles.jigsawMiniPiece, { width: qSize, height: qSize }]}>
-                <ZooAnimalSvg animal="giraffe" size={qSize} quadrant={0} />
-              </View>
-              <View style={[styles.jigsawMiniPiece, { width: qSize, height: qSize }]}>
-                <ZooAnimalSvg animal="giraffe" size={qSize} quadrant={1} />
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 2 }}>
-              <View style={[styles.jigsawMiniPiece, { width: qSize, height: qSize }]}>
-                <ZooAnimalSvg animal="giraffe" size={qSize} quadrant={2} />
-              </View>
-              <View style={[styles.jigsawMiniPiece, { width: qSize, height: qSize }]}>
-                <ZooAnimalSvg animal="giraffe" size={qSize} quadrant={3} />
-              </View>
-            </View>
-          </View>
-        </View>
-      );
-    }
-    case 'bubble-pop':
-      return (
-        <View style={styles.previewRow}>
-          <View
-            style={[
-              styles.miniBubble,
-              { width: s(54), height: s(54), borderRadius: s(27) },
-            ]}
-          >
-            <AnimatedZooAnimal size={s(40)} seed={3} weight="heavy">
-              <ZooExhibitAnimalSvg animal="whale" size={s(40)} />
-            </AnimatedZooAnimal>
-          </View>
-          <View
-            style={[
-              styles.miniBubble,
-              {
-                width: s(46),
-                height: s(46),
-                borderRadius: s(23),
-                marginTop: s(16),
-              },
-            ]}
-          >
-            <AnimatedZooAnimal size={s(34)} seed={4} weight="light">
-              <ZooExhibitAnimalSvg animal="clownfish" size={s(34)} />
-            </AnimatedZooAnimal>
-          </View>
-        </View>
-      );
-    case 'ball-pass': {
-      const ballSz = s(40);
-      return (
-        <View style={[styles.previewRow, { alignItems: 'flex-end', gap: 6 }]}>
-          <AnimatedZooAnimal size={s(54)} seed={5} weight={getAnimalWeight('lion')}>
-            <ZooExhibitAnimalSvg animal="lion" size={s(54)} />
-          </AnimatedZooAnimal>
-          <View style={{ alignItems: 'center' }}>
-            <View
-              style={{
-                width: ballSz,
-                height: ballSz,
-                borderRadius: ballSz / 2,
-                overflow: 'hidden',
-              }}
-            >
-              <Image
-                source={STORYBOOK_ASSETS.jungleBall}
-                style={{ width: ballSz, height: ballSz }}
-                resizeMode="cover"
-              />
-            </View>
-            <View
-              style={{
-                width: Math.round(ballSz * 0.72),
-                height: 6,
-                borderRadius: 4,
-                backgroundColor: 'rgba(60, 88, 48, 0.24)',
-                marginTop: -3,
-              }}
-            />
-          </View>
-        </View>
-      );
-    }
-    case 'animal-peekaboo':
-      return (
-        <View style={styles.previewRow}>
-          <View style={styles.miniBushWrap}>
-            <JungleBushCoverSvg size={s(52)} />
-          </View>
-          <View
-            style={[
-              styles.miniZooCard,
-              {
-                width: s(52),
-                height: s(56),
-                transform: [{ rotate: '6deg' }],
-              },
-            ]}
-          >
-            <AnimatedZooAnimal size={s(48)} seed={6} weight="medium">
-              <ZooAnimalSvg animal="zebra" size={s(48)} />
-            </AnimatedZooAnimal>
-          </View>
-        </View>
-      );
-    case 'size-sorter':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'flex-end' }]}>
-          <AnimatedZooAnimal size={s(30)} seed={7} weight="light">
-            <ZooAnimalSvg animal="frog" size={s(30)} withBackdrop={false} />
-          </AnimatedZooAnimal>
-          <AnimatedZooAnimal size={s(44)} seed={8} weight="medium">
-            <ZooAnimalSvg animal="monkey" size={s(44)} withBackdrop={false} />
-          </AnimatedZooAnimal>
-          <AnimatedZooAnimal size={s(58)} seed={9} weight="heavy">
-            <ZooAnimalSvg animal="elephant" size={s(58)} withBackdrop={false} />
-          </AnimatedZooAnimal>
-        </View>
-      );
-    case 'baby-match':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'flex-end' }]}>
-          <AnimatedZooAnimal size={s(60)} seed={10} weight="heavy">
-            <ZooExhibitAnimalSvg animal="elephant" size={s(60)} />
-          </AnimatedZooAnimal>
-          <View style={{ marginHorizontal: -s(8), marginBottom: s(26) }}>
-            <Svg width={s(24)} height={s(24)} viewBox="0 0 40 40">
-              <Path
-                d="M 20 35 C 18 33 5 24 5 14 C 5 8.5 9.5 5 14.5 5 C 17.5 5 19.3 6.8 20 8.5 C 20.7 6.8 22.5 5 25.5 5 C 30.5 5 35 8.5 35 14 C 35 24 22 33 20 35 Z"
-                fill="#FF5C8D"
-                stroke="#9E1E4A"
-                strokeWidth="3"
-              />
-            </Svg>
-          </View>
-          <AnimatedZooAnimal size={s(38)} seed={11} weight="light">
-            <ZooExhibitAnimalSvg animal="elephant" size={s(38)} />
-          </AnimatedZooAnimal>
-        </View>
-      );
-    case 'zoo-band':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'flex-end', gap: s(4) }]}>
-          <AnimatedZooAnimal size={s(46)} seed={18} weight="light">
-            <ZooExhibitAnimalSvg animal="monkey" size={s(46)} />
-          </AnimatedZooAnimal>
-          <Svg width={s(52)} height={s(48)} viewBox="0 0 54 50">
-            {/* Storybook Red Drum */}
-            <Path
-              d="M 5 26 L 5 41 C 5 44.5 11.5 47 19.5 47 C 27.5 47 34 44.5 34 41 L 34 26 Z"
-              fill="#EA6B60"
-              stroke="#4A3525"
-              strokeWidth="2.6"
-              strokeLinejoin="round"
-            />
-            <Path
-              d="M 7 32 L 13 42 L 19.5 32 L 26 42 L 32 32"
-              fill="none"
-              stroke="#FFF4D1"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Ellipse cx="19.5" cy="26" rx="14.5" ry="4.8" fill="#FFF7E2" stroke="#4A3525" strokeWidth="2.5" />
-            {/* Golden Trumpet peeking behind */}
-            <Path
-              d="M 24 16 L 40 16 L 49 8 L 49 24 L 40 16"
-              fill="#FFD24C"
-              stroke="#4A3525"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-            {/* Floating Music Note */}
-            <Path
-              d="M 15 16 L 15 5 L 25 3 L 25 14"
-              stroke="#4CA4E3"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            <Circle cx="12.5" cy="16.5" r="2.8" fill="#4CA4E3" />
-            <Circle cx="22.5" cy="14.5" r="2.8" fill="#4CA4E3" />
-          </Svg>
-        </View>
-      );
-    case 'jungle-music':
-      return (
-        <View style={styles.previewStack}>
-          <View style={{ marginBottom: -s(4), zIndex: 2 }}>
-            <AnimatedZooAnimal size={s(44)} seed={12} weight="light">
-              <ZooExhibitAnimalSvg animal="monkey" size={s(44)} />
-            </AnimatedZooAnimal>
-          </View>
-          <View style={styles.miniXyloRow}>
-            {[
-              { c: '#F25C5C', h: s(34) },
-              { c: '#FF9240', h: s(30) },
-              { c: '#FFD952', h: s(26) },
-              { c: '#4CC969', h: s(22) },
-              { c: '#45B8FF', h: s(18) },
-            ].map((b, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.miniXyloBar,
-                  {
-                    width: s(14),
-                    height: b.h,
-                    backgroundColor: b.c,
-                  },
-                ]}
-              />
-            ))}
-          </View>
-        </View>
-      );
-    case 'arctic-catch':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'flex-end', gap: 4 }]}>
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ marginBottom: -s(6), zIndex: 2 }}>
-              <AnimatedZooAnimal size={s(52)} seed={13} weight="medium">
-                <ZooExhibitAnimalSvg animal="penguin" size={s(52)} />
-              </AnimatedZooAnimal>
-            </View>
-            <Svg width={s(66)} height={s(18)} viewBox="0 0 66 18">
-              <Path
-                d="M 4 8 Q 33 2 62 8 L 57 15 Q 33 18 9 15 Z"
-                fill="#E8F8FD"
-                stroke="#4A3525"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </View>
-          <View style={{ marginBottom: s(18) }}>
-            <Svg width={s(38)} height={s(38)} viewBox="0 0 54 54">
-              <Path
-                d="M 14 27 L 5 18 Q 8 27 5 36 Z"
-                fill="#EE8B6B"
-                stroke="#4A3525"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              <Path
-                d="M 13 27 C 16 14 36 12 47 25 C 49 27 49 28 47 30 C 36 42 16 40 13 27 Z"
-                fill="#6AC4DF"
-                stroke="#4A3525"
-                strokeWidth="2.4"
-                strokeLinejoin="round"
-              />
-              <Circle cx="38" cy="25" r="2.6" fill="#4A3525" />
-              <Circle cx="39" cy="24" r="0.9" fill="#FFFFFF" />
-            </Svg>
-          </View>
-        </View>
-      );
-    case 'jungle-picnic':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'flex-end', gap: 3 }]}>
-          <View style={{ marginBottom: s(6) }}>
-            <PicnicTreatSvg treat="banana" size={s(30)} />
-          </View>
-          <AnimatedZooAnimal size={s(54)} seed={14} weight="heavy">
-            <ZooExhibitAnimalSvg animal="gorilla" size={s(54)} />
-          </AnimatedZooAnimal>
-          <View style={{ marginBottom: s(6) }}>
-            <PicnicTreatSvg treat="cupcake" size={s(28)} />
-          </View>
-        </View>
-      );
-    case 'zoo-coloring':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 4 }]}>
-          <Svg width={s(54)} height={s(50)} viewBox="0 0 64 58">
-            <Path
-              d="M 32 6 C 49 6 60 16 60 30 C 60 44 48 52 34 52 C 26 52 24 46 28 42 C 31 39 27 35 22 38 C 12 43 4 37 4 27 C 4 14 16 6 32 6 Z"
-              fill="#F6E2B8"
-              stroke="#4A3525"
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-            <Circle cx="18" cy="24" r="5" fill="#E85A50" stroke="#4A3525" strokeWidth="1.5" />
-            <Circle cx="28" cy="15" r="5" fill="#FAD44A" stroke="#4A3525" strokeWidth="1.5" />
-            <Circle cx="42" cy="16" r="5" fill="#5BB55E" stroke="#4A3525" strokeWidth="1.5" />
-            <Circle cx="49" cy="28" r="5" fill="#4DAAD8" stroke="#4A3525" strokeWidth="1.5" />
-            <Circle cx="42" cy="40" r="4.8" fill="#F082A8" stroke="#4A3525" strokeWidth="1.5" />
-            <Circle cx="16" cy="34" r="4" fill="#FFFDF7" stroke="#4A3525" strokeWidth="1.8" />
-          </Svg>
-          <AnimatedZooAnimal size={s(46)} seed={15} weight="medium">
-            <ZooExhibitAnimalSvg animal="lion" size={s(46)} />
-          </AnimatedZooAnimal>
-        </View>
-      );
-    case 'color-match':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 5 }]}>
-          {[
-            { bg: '#E51A1A', b: '#A60F0F' },
-            { bg: '#FFE01B', b: '#B89400' },
-            { bg: '#1FA838', b: '#126E22' },
-            { bg: '#1578E8', b: '#0C4F9E' },
-          ].map((dot, i) => (
-            <View
-              key={i}
-              style={{
-                width: s(22),
-                height: s(28),
-                borderRadius: s(11),
-                backgroundColor: dot.bg,
-                borderWidth: 2.2,
-                borderColor: dot.b,
-                marginTop: i % 2 === 0 ? -4 : 6,
-              }}
-            />
-          ))}
-        </View>
-      );
-    case 'number-count':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 4 }]}>
-          {[
-            { n: '1', bg: '#FFE4E1', b: '#C94A42', t: '#A6322B' },
-            { n: '2', bg: '#FFF3CC', b: '#BA8516', t: '#8C6009' },
-            { n: '3', bg: '#DEF4FF', b: '#2D7DA8', t: '#1F6085' },
-          ].map((item) => (
-            <View
-              key={item.n}
-              style={{
-                width: s(30),
-                height: s(38),
-                borderRadius: s(9),
-                backgroundColor: item.bg,
-                borderWidth: 2.4,
-                borderColor: item.b,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontSize: s(20), fontWeight: '900', color: item.t }}>
-                {item.n}
-              </Text>
-            </View>
-          ))}
-        </View>
-      );
-    case 'letter-safari':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 4 }]}>
-          {[
-            { ch: 'A', bg: '#FFE5E2', b: '#C94A42', t: '#A6322B' },
-            { ch: 'B', bg: '#E1F7DE', b: '#38823D', t: '#28642C' },
-            { ch: 'C', bg: '#EFE5FF', b: '#6C47A6', t: '#523285' },
-          ].map((item) => (
-            <View
-              key={item.ch}
-              style={{
-                width: s(30),
-                height: s(38),
-                borderRadius: s(9),
-                backgroundColor: item.bg,
-                borderWidth: 2.4,
-                borderColor: item.b,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontSize: s(19), fontWeight: '900', color: item.t }}>
-                {item.ch}
-              </Text>
-            </View>
-          ))}
-        </View>
-      );
-    case 'color-line-match':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 2 }]}>
-          <View
-            style={{
-              paddingHorizontal: s(6),
-              paddingVertical: s(4),
-              borderRadius: s(8),
-              backgroundColor: '#FFFFFF',
-              borderWidth: 2,
-              borderColor: '#E51A1A',
-            }}
-          >
-            <Text style={{ fontSize: s(12), fontWeight: '900', color: '#E51A1A' }}>
-              RED
-            </Text>
-          </View>
-          <Svg width={s(30)} height={s(24)} viewBox="0 0 36 28">
-            <Path
-              d="M 4 14 C 14 4, 22 24, 32 14"
-              fill="none"
-              stroke="#E51A1A"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <Circle cx="4" cy="14" r="3.5" fill="#E51A1A" />
-            <Circle cx="32" cy="14" r="3.5" fill="#E51A1A" />
-          </Svg>
-          <Svg width={s(34)} height={s(34)} viewBox="0 0 100 100">
-            <Path
-              d="M 50 28 C 34 22 18 36 20 56 C 22 76 38 88 50 84 C 62 88 78 76 80 56 C 82 36 66 22 50 28 Z"
-              fill="#E51A1A"
-              stroke="#4A3525"
-              strokeWidth="5"
-            />
-            <Path d="M 52 22 Q 66 12 72 22 Q 62 30 52 22 Z" fill="#1FA838" stroke="#4A3525" strokeWidth="4" />
-          </Svg>
-        </View>
-      );
-    case 'number-line-match':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 2 }]}>
-          <View
-            style={{
-              width: s(28),
-              height: s(32),
-              borderRadius: s(8),
-              backgroundColor: '#EEF9FF',
-              borderWidth: 2,
-              borderColor: '#2A7CA8',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ fontSize: s(18), fontWeight: '900', color: '#1D6E9C' }}>
-              2
-            </Text>
-          </View>
-          <Svg width={s(26)} height={s(24)} viewBox="0 0 32 28">
-            <Path
-              d="M 4 14 C 12 4, 20 24, 28 14"
-              fill="none"
-              stroke="#3A9ED4"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <Circle cx="4" cy="14" r="3.5" fill="#3A9ED4" />
-            <Circle cx="28" cy="14" r="3.5" fill="#3A9ED4" />
-          </Svg>
-          <View style={{ flexDirection: 'row', gap: 1 }}>
-            <ZooExhibitAnimalSvg animal="duck" size={s(24)} />
-            <ZooExhibitAnimalSvg animal="duck" size={s(24)} />
-          </View>
-        </View>
-      );
-    case 'letter-line-match':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 2 }]}>
-          <View
-            style={{
-              width: s(28),
-              height: s(32),
-              borderRadius: s(8),
-              backgroundColor: '#F5EFFF',
-              borderWidth: 2,
-              borderColor: '#6A44A3',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ fontSize: s(18), fontWeight: '900', color: '#60389C' }}>
-              L
-            </Text>
-          </View>
-          <Svg width={s(28)} height={s(24)} viewBox="0 0 34 28">
-            <Path
-              d="M 4 14 C 13 4, 21 24, 30 14"
-              fill="none"
-              stroke="#8F62CC"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <Circle cx="4" cy="14" r="3.5" fill="#8F62CC" />
-            <Circle cx="30" cy="14" r="3.5" fill="#8F62CC" />
-          </Svg>
-          <ZooExhibitAnimalSvg animal="lion" size={s(36)} />
-        </View>
-      );
-    case 'trace-trail':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 4 }]}>
-          <Svg width={s(52)} height={s(46)} viewBox="0 0 64 56">
-            <Path
-              d="M 14 48 L 32 8 L 50 48 M 20 34 L 44 34"
-              stroke="#E6CFA3"
-              strokeWidth="11"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            <Path
-              d="M 14 48 L 32 8 L 43 32"
-              stroke="#E51A1A"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            <Path
-              d="M 20 34 L 44 34"
-              stroke="#B5894A"
-              strokeWidth="2.8"
-              strokeDasharray="4 4"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <Circle cx="32" cy="8" r="6.5" fill="#2BB84D" stroke="#FFFFFF" strokeWidth="2" />
-            <Path
-              d="M 48 12 L 50.2 16.8 L 55.4 17.4 L 51.6 21 L 52.5 26.2 L 48 23.6 L 43.5 26.2 L 44.4 21 L 40.6 17.4 L 45.8 16.8 Z"
-              fill="#FFD94A"
-              stroke="#9C6200"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-          </Svg>
-          <View
-            style={{
-              minWidth: s(34),
-              height: s(34),
-              borderRadius: s(9),
-              backgroundColor: '#FFF5D6',
-              borderWidth: 2,
-              borderColor: '#C47E22',
-              paddingHorizontal: 4,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ fontSize: s(13), fontWeight: '900', color: '#B35D12' }} numberOfLines={1}>
-              123
-            </Text>
-          </View>
-        </View>
-      );
-    case 'zoo-playground':
-      return (
-        <View style={[styles.previewRow, { alignItems: 'center', gap: 2 }]}>
-          <ZooExhibitAnimalSvg animal="gorilla" size={s(42)} />
-          <View style={{ alignItems: 'center', marginTop: -s(6) }}>
-            <Svg width={s(24)} height={s(20)} viewBox="0 0 36 26">
-              <Path d="M 4 22 A 14 14 0 0 1 32 22" stroke="#E51A1A" strokeWidth="4" fill="none" strokeLinecap="round" />
-              <Path d="M 8 22 A 10 10 0 0 1 28 22" stroke="#FFE01B" strokeWidth="3.5" fill="none" strokeLinecap="round" />
-              <Path d="M 12 22 A 6 6 0 0 1 24 22" stroke="#1578E8" strokeWidth="3.2" fill="none" strokeLinecap="round" />
-            </Svg>
-            <ZooExhibitAnimalSvg animal="elephant" size={s(34)} />
-          </View>
-        </View>
-      );
-  }
-};
+const GameCardPreview: React.FC<{ id: GameId }> = ({ id }) => (
+  <View style={styles.gameIconArtWrap}>
+    <Image
+      source={STORYBOOK_GAME_ICONS[id]}
+      style={styles.gameIconArt}
+      resizeMode="cover"
+    />
+    <View style={styles.gameIconSheen} pointerEvents="none" />
+  </View>
+);
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -1008,7 +428,6 @@ export const HomeScreen: React.FC = () => {
       ? GAMES
       : GAMES.filter((g) => g.category === categoryFilter);
 
-  const previewScale = isTabletLandscape ? 0.94 : isTablet ? 1.1 : 0.96;
   const mascotSize = isTabletLandscape ? 168 : isTablet ? 180 : 144;
   const signW = isTabletLandscape ? 270 : isTablet ? 310 : 268;
   const signH = isTabletLandscape ? 74 : isTablet ? 84 : 72;
@@ -1214,10 +633,6 @@ export const HomeScreen: React.FC = () => {
                 locked && !hasFreeSample && styles.plaqueLocked,
               ]}
             >
-              {/* Brass wooden plaque pins */}
-              <View style={[styles.pinDot, styles.pinTL]} />
-              <View style={[styles.pinDot, styles.pinTR]} />
-
               {/* Daily Free Try Ribbon, Lock Badge, or Unlocked Sparkle */}
               {hasFreeSample ? (
                 <View
@@ -1252,7 +667,7 @@ export const HomeScreen: React.FC = () => {
                 </View>
               ) : null}
 
-              {/* Warm recessed storybook exhibit preview */}
+              {/* Full-bleed hand-painted storybook exhibit window */}
               <View
                 style={[
                   styles.plaqueInner,
@@ -1262,10 +677,10 @@ export const HomeScreen: React.FC = () => {
                     ? styles.plaqueInnerTablet
                     : null,
                   { backgroundColor: game.plaqueInner },
-                  locked && !hasFreeSample && { opacity: 0.84 },
+                  locked && !hasFreeSample && { opacity: 0.86 },
                 ]}
               >
-                <GameCardPreview id={game.id} scale={previewScale} />
+                <GameCardPreview id={game.id} />
               </View>
 
               <Text
@@ -1783,37 +1198,43 @@ const styles = StyleSheet.create({
   plaqueLocked: {
     opacity: 0.94,
   },
-  pinDot: {
-    position: 'absolute',
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: 'rgba(89, 51, 21, 0.36)',
-    top: 9,
-    zIndex: 4,
-  },
-  pinTL: { left: 12 },
-  pinTR: { right: 12 },
   plaqueInner: {
     width: '100%',
-    height: 98,
+    height: 106,
     borderRadius: 20,
-    borderWidth: 2,
-    borderColor: 'rgba(89, 51, 21, 0.14)',
+    borderWidth: 2.5,
+    borderColor: 'rgba(74, 53, 37, 0.26)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 7,
     overflow: 'hidden',
   },
   plaqueInnerTablet: {
-    height: 126,
+    height: 136,
     borderRadius: 22,
     marginBottom: 9,
   },
   plaqueInnerLandscape: {
-    height: 92,
+    height: 100,
     borderRadius: 18,
     marginBottom: 6,
+  },
+  gameIconArtWrap: {
+    width: '100%',
+    height: '100%',
+    position: 'relative',
+  },
+  gameIconArt: {
+    width: '100%',
+    height: '100%',
+  },
+  gameIconSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 16,
+    backgroundColor: 'rgba(255, 253, 240, 0.14)',
   },
   lockBadge: {
     position: 'absolute',
@@ -1841,75 +1262,6 @@ const styles = StyleSheet.create({
     top: 8,
     right: 8,
     zIndex: 8,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  previewRowTight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    zIndex: 2,
-  },
-  previewStack: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  miniBubble: {
-    backgroundColor: 'rgba(130, 232, 255, 0.38)',
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#137EA8',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.16,
-    shadowRadius: 4,
-  },
-  miniXyloRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  miniXyloBar: {
-    borderRadius: 5,
-    borderWidth: 1.8,
-    borderColor: COLORS.woodDark,
-  },
-  jigsawFrameMini: {
-    backgroundColor: '#D69B57',
-    padding: 5,
-    borderRadius: 14,
-    borderWidth: 2.5,
-    borderColor: '#7C4B1B',
-  },
-  jigsawMini: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  jigsawMiniPiece: {
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  miniBushWrap: {
-    transform: [{ rotate: '-6deg' }],
-  },
-  miniZooCard: {
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2.5,
-    borderColor: COLORS.woodDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
   },
   gameTitle: {
     fontSize: 15,
