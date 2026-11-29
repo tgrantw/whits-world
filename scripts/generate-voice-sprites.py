@@ -48,9 +48,9 @@ MANIFEST_OUT = ROOT / "src" / "services" / "voiceManifest.ts"
 PREVIEW_OUT = ROOT / "scripts" / "voice-preview.mp3"
 CACHE_ROOT = Path("/tmp/whits_world_voice_cache_studio_v2")
 
-# Studio-grade sprite encoding (44.1kHz / 96kbps mono MP3 — crisp, zero swishy artifacts)
+# Studio-grade sprite encoding (44.1kHz / 56kbps mono MP3 — crisp toddler speech, lean PWA bundle)
 SAMPLE_RATE = 44100
-DEFAULT_BITRATE = "96k"
+DEFAULT_BITRATE = "56k"
 GAP_MS = 220  # Generous silence gap between clips so MP3 frames never bleed
 PRE_PAD_MS = 35
 POST_PAD_MS = 95  # Extra tail padding so excited consonants/exclamations never clip

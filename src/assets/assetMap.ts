@@ -6,8 +6,8 @@ import type { GameId } from '../theme';
  * Bundled locally via static `require()` calls (100% offline & App Store ready).
  *
  * Complete Warm Watercolor & Gouache Illustration Set:
- * - 7 Backdrops: bg-home.png, bg-clearing.png, bg-aquarium.png, bg-savanna.png,
- *                bg-sanctuary.png, bg-arctic.png, bg-farm.png
+ * - 7 Backdrops: bg-home.jpg, bg-clearing.jpg, bg-aquarium.jpg, bg-savanna.jpg,
+ *                bg-sanctuary.jpg, bg-arctic.jpg, bg-farm.jpg
  * - Mascot Frames: whit-idle.png, whit-blink.png, whit-cheer.png, etc.
  * - Props: jungle-ball.png
  * - All 24 Animals: monkey, toucan, gorilla, frog, lion, elephant, giraffe,
@@ -26,13 +26,13 @@ export const STORYBOOK_ASSETS = {
   whitStep: require('../../assets/images/whit-step.png') as ImageSourcePropType,
   whitTrot: require('../../assets/images/whit-trot.png') as ImageSourcePropType,
   jungleBall: require('../../assets/images/jungle-ball.png') as ImageSourcePropType,
-  bgHome: require('../../assets/images/bg-home.png') as ImageSourcePropType,
-  bgClearing: require('../../assets/images/bg-clearing.png') as ImageSourcePropType,
-  bgAquarium: require('../../assets/images/bg-aquarium.png') as ImageSourcePropType,
-  bgSavanna: require('../../assets/images/bg-savanna.png') as ImageSourcePropType,
-  bgSanctuary: require('../../assets/images/bg-sanctuary.png') as ImageSourcePropType,
-  bgArctic: require('../../assets/images/bg-arctic.png') as ImageSourcePropType,
-  bgFarm: require('../../assets/images/bg-farm.png') as ImageSourcePropType,
+  bgHome: require('../../assets/images/bg-home.jpg') as ImageSourcePropType,
+  bgClearing: require('../../assets/images/bg-clearing.jpg') as ImageSourcePropType,
+  bgAquarium: require('../../assets/images/bg-aquarium.jpg') as ImageSourcePropType,
+  bgSavanna: require('../../assets/images/bg-savanna.jpg') as ImageSourcePropType,
+  bgSanctuary: require('../../assets/images/bg-sanctuary.jpg') as ImageSourcePropType,
+  bgArctic: require('../../assets/images/bg-arctic.jpg') as ImageSourcePropType,
+  bgFarm: require('../../assets/images/bg-farm.jpg') as ImageSourcePropType,
 };
 
 export const STORYBOOK_ANIMALS: Partial<Record<string, ImageSourcePropType>> = {

@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -474,6 +475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (Date.now() - lastGoHomeAtRef.current < 450) return;
       soundEngine.unlock();
       if (isFree || isUnlocked) {
+        soundEngine.warmSpritesForGame(id);
         soundEngine.playPop();
         setIsSampleSession(false);
         setLatestUnlockedAccessory(null);
@@ -482,6 +484,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         recordGameLaunch(id);
       } else if (canPlayFreeSample(id)) {
         // 1 Joyful Daily Free Sample Round on any locked Full-Pack game!
+        soundEngine.warmSpritesForGame(id);
         soundEngine.playStarCollect(1);
         sampleStartedAtRef.current = Date.now();
         setIsSampleSession(true);
@@ -499,6 +502,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const launchPendingLockedGame = useCallback(() => {
     if (!pendingLockedGame || !isUnlocked) return;
     const target = pendingLockedGame;
+    soundEngine.warmSpritesForGame(target);
     soundEngine.playPop();
     setPaywallVisible(false);
     setPendingLockedGame(null);
@@ -756,59 +760,111 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const clearStatusMessage = useCallback(() => setStatusMessage(null), []);
 
+  const contextValue = useMemo<AppContextValue>(
+    () => ({
+      isUnlocked,
+      isMuted,
+      starsEarned,
+      whitAccessory,
+      collectedStickers,
+      starJarVisible,
+      hasNewAccessory,
+      latestUnlockedAccessory,
+      latestCollectedSticker,
+      isPurchasing,
+      activeGame,
+      isSampleSession,
+      parentGateVisible,
+      paywallVisible,
+      pendingLockedGame,
+      statusMessage,
+      defaultDifficulty,
+      parentStats,
+      bedtimeMinutes,
+      bedtimeSecondsLeft,
+      bedtimeReached,
+      toggleMute,
+      addStar,
+      collectSticker,
+      clearCelebrationUnlocks,
+      setWhitAccessory,
+      cycleWhitAccessory,
+      openStarJar,
+      closeStarJar,
+      canPlayFreeSample,
+      completeSampleSession,
+      openGame,
+      launchPendingLockedGame,
+      goHome,
+      openParentGate,
+      closeParentGate,
+      onParentGatePassed,
+      closePaywall,
+      handlePurchaseUnlockAll,
+      handleRestorePurchases,
+      handleSetPreviewUnlocked,
+      getSavedDifficulty,
+      saveGameDifficulty,
+      setAgePresetDifficulty,
+      startBedtimeTimer,
+      snoozeBedtime,
+      dismissBedtime,
+      clearStatusMessage,
+    }),
+    [
+      isUnlocked,
+      isMuted,
+      starsEarned,
+      whitAccessory,
+      collectedStickers,
+      starJarVisible,
+      hasNewAccessory,
+      latestUnlockedAccessory,
+      latestCollectedSticker,
+      isPurchasing,
+      activeGame,
+      isSampleSession,
+      parentGateVisible,
+      paywallVisible,
+      pendingLockedGame,
+      statusMessage,
+      defaultDifficulty,
+      parentStats,
+      bedtimeMinutes,
+      bedtimeSecondsLeft,
+      bedtimeReached,
+      toggleMute,
+      addStar,
+      collectSticker,
+      clearCelebrationUnlocks,
+      setWhitAccessory,
+      cycleWhitAccessory,
+      openStarJar,
+      closeStarJar,
+      canPlayFreeSample,
+      completeSampleSession,
+      openGame,
+      launchPendingLockedGame,
+      goHome,
+      openParentGate,
+      closeParentGate,
+      onParentGatePassed,
+      closePaywall,
+      handlePurchaseUnlockAll,
+      handleRestorePurchases,
+      handleSetPreviewUnlocked,
+      getSavedDifficulty,
+      saveGameDifficulty,
+      setAgePresetDifficulty,
+      startBedtimeTimer,
+      snoozeBedtime,
+      dismissBedtime,
+      clearStatusMessage,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        isUnlocked,
-        isMuted,
-        starsEarned,
-        whitAccessory,
-        collectedStickers,
-        starJarVisible,
-        hasNewAccessory,
-        latestUnlockedAccessory,
-        latestCollectedSticker,
-        isPurchasing,
-        activeGame,
-        isSampleSession,
-        parentGateVisible,
-        paywallVisible,
-        pendingLockedGame,
-        statusMessage,
-        defaultDifficulty,
-        parentStats,
-        bedtimeMinutes,
-        bedtimeSecondsLeft,
-        bedtimeReached,
-        toggleMute,
-        addStar,
-        collectSticker,
-        clearCelebrationUnlocks,
-        setWhitAccessory,
-        cycleWhitAccessory,
-        openStarJar,
-        closeStarJar,
-        canPlayFreeSample,
-        completeSampleSession,
-        openGame,
-        launchPendingLockedGame,
-        goHome,
-        openParentGate,
-        closeParentGate,
-        onParentGatePassed,
-        closePaywall,
-        handlePurchaseUnlockAll,
-        handleRestorePurchases,
-        handleSetPreviewUnlocked,
-        getSavedDifficulty,
-        saveGameDifficulty,
-        setAgePresetDifficulty,
-        startBedtimeTimer,
-        snoozeBedtime,
-        dismissBedtime,
-        clearStatusMessage,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { STORYBOOK_GAME_ICONS } from '../assets/assetMap';
 import { WhitMascot } from '../components/WhitMascot';
 import { StoryIcon } from '../components/StorybookIcons';
@@ -17,11 +17,11 @@ import {
   CrownIcon,
   FullscreenIcon,
   LockIcon,
+  MiniStarJarIcon,
   SoundIcon,
   StarIcon,
   WoodenSignpostSvg,
 } from '../components/JungleArt';
-import { MiniStarJarIcon } from '../components/StarJarModal';
 import { TactileButton } from '../components/TactileButton';
 import { useApp } from '../context/AppContext';
 import { useResponsive } from '../hooks/useResponsive';
@@ -362,7 +362,7 @@ const AnimatedSignpost: React.FC<{ width: number; height: number; fontSize?: num
   );
 };
 
-const GameCardPreview: React.FC<{ id: GameId }> = ({ id }) => (
+const GameCardPreview: React.FC<{ id: GameId }> = React.memo(({ id }) => (
   <View style={styles.gameIconArtWrap}>
     <Image
       source={STORYBOOK_GAME_ICONS[id]}
@@ -371,7 +371,7 @@ const GameCardPreview: React.FC<{ id: GameId }> = ({ id }) => (
     />
     <View style={styles.gameIconSheen} pointerEvents="none" />
   </View>
-);
+));
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -821,14 +821,9 @@ export const HomeScreen: React.FC = () => {
                 style={styles.sunHaloSvg}
                 pointerEvents="none"
               >
-                <Defs>
-                  <RadialGradient id="whitHaloLand" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0" stopColor="#FFF7CC" stopOpacity="0.62" />
-                    <Stop offset="0.58" stopColor="#FFF2B3" stopOpacity="0.28" />
-                    <Stop offset="1" stopColor="#FFF2B3" stopOpacity="0" />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx="50" cy="50" r="50" fill="url(#whitHaloLand)" />
+                <Circle cx="50" cy="50" r="48" fill="#FFF2B3" opacity="0.18" />
+                <Circle cx="50" cy="50" r="35" fill="#FFF5C2" opacity="0.32" />
+                <Circle cx="50" cy="50" r="22" fill="#FFF9D6" opacity="0.46" />
               </Svg>
               <WhitMascot
                 mood="wave"
@@ -878,14 +873,9 @@ export const HomeScreen: React.FC = () => {
                 style={styles.sunHaloSvg}
                 pointerEvents="none"
               >
-                <Defs>
-                  <RadialGradient id="whitHaloPort" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0" stopColor="#FFF7CC" stopOpacity="0.58" />
-                    <Stop offset="0.58" stopColor="#FFF2B3" stopOpacity="0.26" />
-                    <Stop offset="1" stopColor="#FFF2B3" stopOpacity="0" />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx="50" cy="50" r="50" fill="url(#whitHaloPort)" />
+                <Circle cx="50" cy="50" r="48" fill="#FFF2B3" opacity="0.16" />
+                <Circle cx="50" cy="50" r="35" fill="#FFF5C2" opacity="0.30" />
+                <Circle cx="50" cy="50" r="22" fill="#FFF9D6" opacity="0.42" />
               </Svg>
               <WhitMascot
                 mood="wave"

@@ -1,38 +1,89 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { BedtimeModal } from './src/components/BedtimeModal';
 import { JungleBackground } from './src/components/JungleBackground';
-import { ParentalGateModal } from './src/components/ParentalGateModal';
-import { PaywallModal } from './src/components/PaywallModal';
-import { StarJarModal } from './src/components/StarJarModal';
 import { WhitLoadingScreen } from './src/components/WhitLoadingScreen';
 import { AppProvider, useApp } from './src/context/AppContext';
-import { AnimalPeekabooGame } from './src/games/AnimalPeekabooGame';
-import { ArcticCatchGame } from './src/games/ArcticCatchGame';
-import { BabyMatchGame } from './src/games/BabyMatchGame';
-import { BallPassGame } from './src/games/BallPassGame';
-import { BubblePopGame } from './src/games/BubblePopGame';
-import { ColorSafariGame } from './src/games/ColorSafariGame';
-import { CountingZooGame } from './src/games/CountingZooGame';
-import { JungleJigsawGame } from './src/games/JungleJigsawGame';
-import { JungleMusicGame } from './src/games/JungleMusicGame';
-import { JunglePicnicGame } from './src/games/JunglePicnicGame';
-import { LetterSafariGame } from './src/games/LetterSafariGame';
-import { LineMatchGame } from './src/games/LineMatchGame';
-import { ShapeSorterGame } from './src/games/ShapeSorterGame';
-import { SizeSorterGame } from './src/games/SizeSorterGame';
-import { TraceTrailGame } from './src/games/TraceTrailGame';
-import { ZooBandGame } from './src/games/ZooBandGame';
-import { ZooColoringGame } from './src/games/ZooColoringGame';
-import { ZooPlaygroundGame } from './src/games/ZooPlaygroundGame';
 import { HomeScreen } from './src/screens/HomeScreen';
+
+// Route-level code splitting: keeps initial boot JS fast while SW warms all game chunks offline!
+const AnimalPeekabooGame = React.lazy(() =>
+  import('./src/games/AnimalPeekabooGame').then((m) => ({ default: m.AnimalPeekabooGame }))
+);
+const ArcticCatchGame = React.lazy(() =>
+  import('./src/games/ArcticCatchGame').then((m) => ({ default: m.ArcticCatchGame }))
+);
+const BabyMatchGame = React.lazy(() =>
+  import('./src/games/BabyMatchGame').then((m) => ({ default: m.BabyMatchGame }))
+);
+const BallPassGame = React.lazy(() =>
+  import('./src/games/BallPassGame').then((m) => ({ default: m.BallPassGame }))
+);
+const BubblePopGame = React.lazy(() =>
+  import('./src/games/BubblePopGame').then((m) => ({ default: m.BubblePopGame }))
+);
+const ColorSafariGame = React.lazy(() =>
+  import('./src/games/ColorSafariGame').then((m) => ({ default: m.ColorSafariGame }))
+);
+const CountingZooGame = React.lazy(() =>
+  import('./src/games/CountingZooGame').then((m) => ({ default: m.CountingZooGame }))
+);
+const JungleJigsawGame = React.lazy(() =>
+  import('./src/games/JungleJigsawGame').then((m) => ({ default: m.JungleJigsawGame }))
+);
+const JungleMusicGame = React.lazy(() =>
+  import('./src/games/JungleMusicGame').then((m) => ({ default: m.JungleMusicGame }))
+);
+const JunglePicnicGame = React.lazy(() =>
+  import('./src/games/JunglePicnicGame').then((m) => ({ default: m.JunglePicnicGame }))
+);
+const LetterSafariGame = React.lazy(() =>
+  import('./src/games/LetterSafariGame').then((m) => ({ default: m.LetterSafariGame }))
+);
+const LineMatchGame = React.lazy(() =>
+  import('./src/games/LineMatchGame').then((m) => ({ default: m.LineMatchGame }))
+);
+const ShapeSorterGame = React.lazy(() =>
+  import('./src/games/ShapeSorterGame').then((m) => ({ default: m.ShapeSorterGame }))
+);
+const SizeSorterGame = React.lazy(() =>
+  import('./src/games/SizeSorterGame').then((m) => ({ default: m.SizeSorterGame }))
+);
+const TraceTrailGame = React.lazy(() =>
+  import('./src/games/TraceTrailGame').then((m) => ({ default: m.TraceTrailGame }))
+);
+const ZooBandGame = React.lazy(() =>
+  import('./src/games/ZooBandGame').then((m) => ({ default: m.ZooBandGame }))
+);
+const ZooColoringGame = React.lazy(() =>
+  import('./src/games/ZooColoringGame').then((m) => ({ default: m.ZooColoringGame }))
+);
+const ZooPlaygroundGame = React.lazy(() =>
+  import('./src/games/ZooPlaygroundGame').then((m) => ({ default: m.ZooPlaygroundGame }))
+);
+
+// Lazy-load secondary modals only when opened so initial boot parses zero modal code!
+const ParentalGateModal = React.lazy(() =>
+  import('./src/components/ParentalGateModal').then((m) => ({ default: m.ParentalGateModal }))
+);
+const PaywallModal = React.lazy(() =>
+  import('./src/components/PaywallModal').then((m) => ({ default: m.PaywallModal }))
+);
+const StarJarModal = React.lazy(() =>
+  import('./src/components/StarJarModal').then((m) => ({ default: m.StarJarModal }))
+);
+const BedtimeModal = React.lazy(() =>
+  import('./src/components/BedtimeModal').then((m) => ({ default: m.BedtimeModal }))
+);
 
 const RootNavigator: React.FC = () => {
   const {
     activeGame,
     parentGateVisible,
+    paywallVisible,
+    starJarVisible,
+    bedtimeReached,
     closeParentGate,
     onParentGatePassed,
   } = useApp();
@@ -100,16 +151,22 @@ const RootNavigator: React.FC = () => {
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
       <View key={activeGame ?? 'home'} style={styles.screenHost}>
-        {renderScreen()}
+        <Suspense fallback={<View style={styles.screenHost} />}>
+          {renderScreen()}
+        </Suspense>
       </View>
-      <ParentalGateModal
-        visible={parentGateVisible}
-        onClose={closeParentGate}
-        onPassed={onParentGatePassed}
-      />
-      <PaywallModal />
-      <StarJarModal />
-      <BedtimeModal />
+      <Suspense fallback={null}>
+        {parentGateVisible && (
+          <ParentalGateModal
+            visible={parentGateVisible}
+            onClose={closeParentGate}
+            onPassed={onParentGatePassed}
+          />
+        )}
+        {paywallVisible && <PaywallModal />}
+        {starJarVisible && <StarJarModal />}
+        {bedtimeReached && <BedtimeModal />}
+      </Suspense>
     </SafeAreaView>
   );
 

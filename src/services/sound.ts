@@ -141,22 +141,19 @@ class SoundEngine {
       } catch {
         // Ignore storage errors in private browsing
       }
-      // Quietly prefetch compressed voice sprite bytes into RAM (no gesture needed)
-      this.prefetchAllSprites();
+      // Quietly prefetch only the core voice sprite after first paint (keeps Home images & boot fast)
+      setTimeout(() => {
+        if (!this.muted) {
+          void this.fetchSpriteBytes('core');
+        }
+      }, 700);
     }
-  }
-
-  private prefetchAllSprites(): void {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof fetch !== 'function') {
-      return;
-    }
-    const order: VoiceSpriteId[] = ['core', 'colors', 'numbers', 'letters'];
-    order.forEach((id) => {
-      this.fetchSpriteBytes(id);
-    });
   }
 
   private fetchSpriteBytes(id: VoiceSpriteId): Promise<ArrayBuffer | null> {
+    if (this.spriteBuffers.has(id)) {
+      return Promise.resolve(null);
+    }
     const existing = this.spriteBytes.get(id);
     if (existing) return existing;
 
@@ -182,6 +179,8 @@ class SoundEngine {
         // Always copy the ArrayBuffer because decodeAudioData detaches its input
         const buf = await ctx.decodeAudioData(raw.slice(0));
         this.spriteBuffers.set(id, buf);
+        // Release raw compressed bytes from RAM once decoded into AudioBuffer
+        this.spriteBytes.delete(id);
         return buf;
       } catch {
         return null;
@@ -192,6 +191,33 @@ class SoundEngine {
 
     this.spriteDecoding.set(id, decodePromise);
     return decodePromise;
+  }
+
+  /** Proactively warm the voice sprite(s) needed by a specific game on launch (0ms first prompt, low RAM) */
+  public warmSpritesForGame(gameId: string): void {
+    if (this.muted || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const needed: VoiceSpriteId[] = ['core'];
+    if (gameId === 'color-match' || gameId === 'color-line-match' || gameId === 'zoo-coloring') {
+      needed.push('colors');
+    } else if (gameId === 'number-count' || gameId === 'number-line-match') {
+      needed.push('numbers');
+    } else if (gameId === 'letter-safari' || gameId === 'letter-line-match') {
+      needed.push('letters');
+    } else if (gameId === 'trace-trail') {
+      needed.push('letters', 'numbers');
+    }
+
+    const ctx = this.ctx;
+    for (const id of needed) {
+      if (this.spriteBuffers.has(id)) continue;
+      if (ctx) {
+        void this.getSpriteBuffer(id, ctx);
+      } else {
+        void this.fetchSpriteBytes(id);
+      }
+    }
   }
 
   private stopActiveVoice(): void {
@@ -271,15 +297,12 @@ class SoundEngine {
 
   /**
    * Call on first user touch/tap to unlock iOS/Android Web Audio cleanly
-   * and warm up all 4 neural voice sprites for instant 0ms playback.
+   * and warm up the core neural voice sprite (topic sprites load on-demand per game).
    */
   public unlock(): void {
     const ctx = this.getContext();
     if (ctx) {
-      const ids: VoiceSpriteId[] = ['core', 'colors', 'numbers', 'letters'];
-      ids.forEach((id) => {
-        void this.getSpriteBuffer(id, ctx);
-      });
+      void this.getSpriteBuffer('core', ctx);
     }
   }
 

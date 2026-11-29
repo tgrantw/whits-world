@@ -32,14 +32,26 @@ const precacheFiles = ['./', ...walkFiles(DIST_DIR)].filter(
   (v, idx, arr) => arr.indexOf(v) === idx
 );
 
+// Derive exact entry JS script(s) referenced by index.html so lazy async game chunks warm in background!
+const indexRaw = fs.readFileSync(INDEX_PATH, 'utf8');
+const entryScriptRelSet = new Set();
+for (const m of indexRaw.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)) {
+  const src = m[1].replace(/^\//, './');
+  entryScriptRelSet.add(src.startsWith('./') ? src : `./${src}`);
+}
+
 const isCriticalBootAsset = (rel) =>
   rel === './' ||
   rel === './index.html' ||
   rel === './manifest.json' ||
   rel === './favicon.ico' ||
-  rel.startsWith('./_expo/static/js/') ||
+  entryScriptRelSet.has(rel) ||
+  (entryScriptRelSet.size === 0 && rel.startsWith('./_expo/static/js/')) ||
   rel.includes('/bg-home.') ||
-  rel.includes('/whit-') ||
+  rel.includes('/whit-idle.') ||
+  rel.includes('/whit-step.') ||
+  rel.includes('/whit-trot.') ||
+  rel.includes('/whit-cheer.') ||
   rel === './audio/voice-core.mp3' ||
   rel === './icons/apple-touch-icon.png' ||
   rel === './icons/icon-192.png';
@@ -48,7 +60,6 @@ const criticalUrls = precacheFiles.filter(isCriticalBootAsset);
 const deferredUrls = precacheFiles.filter((u) => !isCriticalBootAsset(u));
 
 // Derive a deterministic build version hash from index.html + file list
-const indexRaw = fs.readFileSync(INDEX_PATH, 'utf8');
 const versionHash = crypto
   .createHash('sha256')
   .update(indexRaw + precacheFiles.join('|'))
@@ -56,7 +67,7 @@ const versionHash = crypto
   .slice(0, 10);
 const CACHE_NAME = `whits-world-${versionHash}`;
 
-// 2. Patch dist/index.html for full-screen Android/iPad PWA install, toddler touch lock & auto-updates
+// 2. Patch dist/index.html for full-screen Android/iPad PWA install, toddler touch lock, preloads & auto-updates
 let html = indexRaw;
 
 // Lock pinch-zoom and cover notch/status bar cleanly on Lenovo & iPad tablets
@@ -84,7 +95,13 @@ if (!html.includes('overscroll-behavior: none')) {
   html = html.replace('</style>', `${toddlerCss}    </style>`);
 }
 
-// Inject PWA manifest + Android/iPad full-screen meta tags + icons
+// Preload critical first-paint hero artwork (Home backdrop + Whit mascot) on byte 0
+const heroPreloads = precacheFiles
+  .filter((u) => u.includes('/bg-home.') || u.includes('/whit-idle.'))
+  .map((u) => `    <link rel="preload" as="image" href="${u}" />`)
+  .join('\n');
+
+// Inject PWA manifest + Android/iPad full-screen meta tags + icons + hero preloads
 const pwaHeadTags = `
     <link rel="manifest" href="./manifest.json" />
     <meta name="application-name" content="Whit's World" />
@@ -93,6 +110,7 @@ const pwaHeadTags = `
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Whit's World" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+${heroPreloads}
 `;
 if (!html.includes('rel="manifest"')) {
   html = html.replace('</head>', `${pwaHeadTags}  </head>`);
@@ -101,7 +119,7 @@ if (!html.includes('rel="manifest"')) {
 // Register auto-updating Service Worker & trigger calm deferred warmup once Home finishes loading
 const swRegisterScript = `
     <script>
-      if ('serviceWorker' in navigator) {
+      if ('serviceWorker' in navigator && navigator.serviceWorker) {
         window.addEventListener('load', function () {
           var hadController = Boolean(navigator.serviceWorker.controller);
           var pendingReload = false;
@@ -177,6 +195,26 @@ const DEFERRED_WARMUP_URLS = ${JSON.stringify(deferredUrls, null, 2)};
 
 let warmupInFlight = null;
 
+function isImmutableHashedAsset(url) {
+  return url.indexOf('/_expo/static/') !== -1 || url.indexOf('/assets/') !== -1;
+}
+
+async function cacheUrlWithReuse(targetCache, url) {
+  const already = await targetCache.match(url);
+  if (already) return;
+  // Content-hashed Metro JS chunks & images are immutable: reuse from prior cache without network!
+  if (isImmutableHashedAsset(url)) {
+    const reused = await caches.match(url);
+    if (reused && reused.ok) {
+      await targetCache.put(url, reused.clone());
+      return;
+    }
+    await targetCache.add(new Request(url, { cache: 'default' })).catch(() => null);
+    return;
+  }
+  await targetCache.add(new Request(url, { cache: 'reload' })).catch(() => null);
+}
+
 async function warmDeferredAssets() {
   if (warmupInFlight) return warmupInFlight;
   warmupInFlight = (async () => {
@@ -185,12 +223,7 @@ async function warmDeferredAssets() {
     for (let i = 0; i < DEFERRED_WARMUP_URLS.length; i += batchSize) {
       const slice = DEFERRED_WARMUP_URLS.slice(i, i + batchSize);
       await Promise.allSettled(
-        slice.map(async (url) => {
-          const existing = await cache.match(url);
-          if (!existing) {
-            await cache.add(new Request(url, { cache: 'reload' })).catch(() => null);
-          }
-        })
+        slice.map((url) => cacheUrlWithReuse(cache, url))
       );
     }
   })().finally(() => {
@@ -204,9 +237,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
       Promise.allSettled(
-        CRITICAL_BOOT_URLS.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' })).catch(() => null)
-        )
+        CRITICAL_BOOT_URLS.map((url) => cacheUrlWithReuse(cache, url))
       )
     )
   );
