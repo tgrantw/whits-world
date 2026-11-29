@@ -33,6 +33,7 @@ export const STORYBOOK_ASSETS = {
   bgSanctuary: require('../../assets/images/bg-sanctuary.jpg') as ImageSourcePropType,
   bgArctic: require('../../assets/images/bg-arctic.jpg') as ImageSourcePropType,
   bgFarm: require('../../assets/images/bg-farm.jpg') as ImageSourcePropType,
+  peekabooBush: require('../../assets/images/peekaboo-bush-card.jpg') as ImageSourcePropType,
 };
 
 export const STORYBOOK_ANIMALS: Partial<Record<string, ImageSourcePropType>> = {

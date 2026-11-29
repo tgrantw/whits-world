@@ -15,9 +15,10 @@ import {
 } from '../components/AnimatedZooAnimal';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import { GameHeader } from '../components/GameHeader';
-import { JungleBushCoverSvg, StarIcon } from '../components/JungleArt';
+import { StarIcon } from '../components/JungleArt';
 import { SnapBurst } from '../components/SnapBurst';
-import { ZooAnimalKind, ZooAnimalSvg } from '../components/ZooAnimalsArt';
+import { getZooAnimalBackdrop, ZooAnimalKind } from '../components/ZooAnimalsArt';
+import { ZooExhibitAnimalSvg } from '../components/ZooExhibitAnimals';
 import { useApp } from '../context/AppContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { soundEngine } from '../services/sound';
@@ -90,7 +91,7 @@ interface BushCardProps {
   onPress: () => void;
 }
 
-const BushCard: React.FC<BushCardProps> = ({
+const BushCard: React.FC<BushCardProps> = React.memo(({
   card,
   seed,
   size,
@@ -103,7 +104,7 @@ const BushCard: React.FC<BushCardProps> = ({
   const popScale = useRef(new Animated.Value(1)).current;
 
   const triggerBounce = useCallback(() => {
-    popScale.setValue(0.88);
+    popScale.setValue(0.9);
     Animated.spring(popScale, {
       toValue: 1,
       friction: 4.5,
@@ -114,7 +115,7 @@ const BushCard: React.FC<BushCardProps> = ({
 
   useEffect(() => {
     if (isRevealed) {
-      popScale.setValue(0.78);
+      popScale.setValue(0.84);
       Animated.spring(popScale, {
         toValue: 1,
         friction: 4.8,
@@ -144,10 +145,17 @@ const BushCard: React.FC<BushCardProps> = ({
 
   const rotate = rustleAnim.interpolate({
     inputRange: [-1, 0, 1],
-    outputRange: ['-5deg', '0deg', '5deg'],
+    outputRange: ['-4deg', '0deg', '4deg'],
   });
 
-  const radius = size >= 150 ? 34 : size >= 115 ? 26 : 22;
+  const radius = size >= 150 ? 28 : size >= 115 ? 24 : 20;
+  const innerRadius = Math.max(10, radius - 4);
+  const innerSize = size - 10;
+  // Generous inset margin keeps every animal (including tall giraffes & celebrating toucans)
+  // comfortably framed inside the wooden card borders even at the peak of their hop!
+  const animalSize = Math.round(innerSize * 0.7);
+  const outerHaloSize = Math.round(innerSize * 0.92);
+  const innerHaloSize = Math.round(innerSize * 0.74);
 
   const handleActivate = useCallback(() => {
     if (isMatched) {
@@ -166,43 +174,84 @@ const BushCard: React.FC<BushCardProps> = ({
       accessibilityLabel={
         isRevealed ? `Zoo animal ${card.animal}` : 'Rustling jungle bush'
       }
-      style={[
-        styles.cardBase,
-        { width: size, height: size, borderRadius: radius },
-        isRevealed ? styles.cardRevealed : styles.cardBush,
-        isMatched && styles.cardMatched,
-        tap.webStyle,
-      ]}
+      style={[{ width: size, height: size }, tap.webStyle]}
       {...tap.webProps}
     >
-      {/* pointerEvents="none" guarantees inner SVGs & animations NEVER steal tablet touches */}
+      {/* Whole wooden storybook card scales & rustles cleanly together as one physical tile */}
       <Animated.View
         pointerEvents="none"
-        style={{
-          transform: [{ scale: popScale }, { rotate }],
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        style={[
+          styles.cardBase,
+          {
+            width: size,
+            height: size,
+            borderRadius: radius,
+            transform: [{ scale: popScale }, { rotate }],
+          },
+          isRevealed ? styles.cardRevealed : styles.cardBush,
+          isMatched && styles.cardMatched,
+        ]}
       >
-        {isRevealed ? (
-          <View style={[styles.animalFace, { borderRadius: radius - 7 }]}>
-            <AnimatedZooAnimal
-              state={isCelebratingPair ? 'celebrate' : 'idle'}
-              size={size - 14}
-              seed={seed}
-              weight={getAnimalWeight(card.animal)}
-            >
-              <ZooAnimalSvg animal={card.animal} size={size - 14} />
-            </AnimatedZooAnimal>
-            {isMatched && (
-              <View style={styles.matchStar} pointerEvents="none">
-                <StarIcon size={size >= 150 ? 26 : 20} />
+        {/* Strictly clipped inner card viewport guarantees zero square corners ever poke past borders */}
+        <View style={[styles.cardInnerClip, { borderRadius: innerRadius }]}>
+          {isRevealed ? (
+            <>
+              {/* Stationary watercolor habitat backdrop fills the rounded card cleanly */}
+              <Image
+                source={getZooAnimalBackdrop(card.animal)}
+                style={styles.revealedHabitatBg}
+                resizeMode="cover"
+              />
+              {/* Soft feathered warm parchment glow behind the animal for gentle storybook contrast */}
+              <View
+                style={[
+                  styles.animalSpotlightOuter,
+                  {
+                    width: outerHaloSize,
+                    height: outerHaloSize,
+                    borderRadius: outerHaloSize / 2,
+                  },
+                ]}
+              />
+              <View
+                style={[
+                  styles.animalSpotlightInner,
+                  {
+                    width: innerHaloSize,
+                    height: innerHaloSize,
+                    borderRadius: innerHaloSize / 2,
+                  },
+                ]}
+              />
+              {/* Living animated animal sits comfortably centered inside the card frame */}
+              <View style={{ paddingTop: Math.round(innerSize * 0.06) }}>
+                <AnimatedZooAnimal
+                  state={isCelebratingPair ? 'celebrate' : 'idle'}
+                  size={animalSize}
+                  seed={seed}
+                  weight={getAnimalWeight(card.animal)}
+                >
+                  <ZooExhibitAnimalSvg animal={card.animal} size={animalSize} />
+                </AnimatedZooAnimal>
               </View>
-            )}
-          </View>
-        ) : (
-          <JungleBushCoverSvg size={size - 12} />
-        )}
+              {isMatched && (
+                <View style={styles.matchStarPill}>
+                  <StarIcon size={size >= 150 ? 20 : 14} />
+                </View>
+              )}
+            </>
+          ) : (
+            <>
+              {/* Full-bleed warm watercolor storybook jungle bush artwork matching Whit's World */}
+              <Image
+                source={STORYBOOK_ASSETS.peekabooBush}
+                style={styles.bushCoverImg}
+                resizeMode="cover"
+              />
+              <View style={styles.cardTopSheen} />
+            </>
+          )}
+        </View>
       </Animated.View>
       {isMatched && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -211,7 +260,7 @@ const BushCard: React.FC<BushCardProps> = ({
       )}
     </Pressable>
   );
-};
+});
 
 /**
  * Jungle Bush Peek-a-Boo (Paid Tier):
@@ -223,7 +272,7 @@ const BushCard: React.FC<BushCardProps> = ({
  */
 export const AnimalPeekabooGame: React.FC = () => {
   const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
-  const { isTablet, isTabletLandscape } = useResponsive();
+  const { isTablet, isTabletLandscape, width, height } = useResponsive();
 
   const [difficulty, setDifficulty] = useState<Difficulty>(() =>
     getSavedDifficulty('animal-peekaboo')
@@ -401,12 +450,16 @@ export const AnimalPeekabooGame: React.FC = () => {
       ? 168
       : 144
     : count === 4
-    ? 144
+    ? 148
     : count === 6
-    ? 110
+    ? width >= 375
+      ? 110
+      : 100
+    : height >= 760
+    ? 116
     : 98;
 
-  const gap = isTablet ? (count === 8 ? 20 : 26) : count === 8 ? 12 : 16;
+  const gap = isTablet ? (count === 8 ? 20 : 26) : count === 4 ? 16 : 12;
   const cols = count === 4 ? 2 : count === 6 ? 3 : isTablet ? 4 : 2;
   const gridMaxWidth = cardSize * cols + gap * (cols - 1) + 24;
 
@@ -489,32 +542,72 @@ const styles = StyleSheet.create({
     borderWidth: 3.5,
     borderBottomWidth: 7,
     shadowColor: '#4A3525',
-    shadowOffset: { width: 0, height: 7 },
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.22,
-    shadowRadius: 11,
+    shadowRadius: 10,
     elevation: 6,
     position: 'relative',
   },
   cardBush: {
-    backgroundColor: '#C5E4B7',
-    borderColor: '#3C7240',
+    backgroundColor: '#FAF3DF',
+    borderColor: '#6D5233',
   },
   cardRevealed: {
     backgroundColor: COLORS.cream,
     borderColor: COLORS.woodDark,
   },
   cardMatched: {
-    borderColor: COLORS.sunGold,
-    backgroundColor: '#FFF7D6',
+    borderColor: '#E0A116',
+    backgroundColor: '#FFF8D9',
   },
-  animalFace: {
+  cardInnerClip: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  matchStar: {
+  bushCoverImg: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+  revealedHabitatBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    opacity: 0.56,
+  },
+  animalSpotlightOuter: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255, 251, 240, 0.28)',
+  },
+  animalSpotlightInner: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255, 252, 242, 0.48)',
+  },
+  cardTopSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '18%',
+    backgroundColor: 'rgba(255, 252, 242, 0.26)',
+  },
+  matchStarPill: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    backgroundColor: 'rgba(255, 251, 236, 0.92)',
+    borderRadius: 999,
+    padding: 2.5,
+    borderWidth: 1.5,
+    borderColor: 'rgba(224, 161, 22, 0.55)',
   },
 });

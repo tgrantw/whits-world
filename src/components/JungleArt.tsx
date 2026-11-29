@@ -2,7 +2,6 @@ import React, { useId } from 'react';
 import Svg, {
   Circle,
   Defs,
-  Ellipse,
   G,
   Line,
   LinearGradient,
@@ -201,54 +200,6 @@ export const MiniStarJarIcon: React.FC<{
         strokeLinecap="round"
         opacity="0.8"
       />
-    </Svg>
-  );
-});
-
-/* -------------------------------------------------------------------------- */
-/*              RUSTLING JUNGLE BUSH COVER (GAME 4 PEEK-A-BOO)                */
-/* -------------------------------------------------------------------------- */
-
-export const JungleBushCoverSvg: React.FC<{ size?: number }> = React.memo(({
-  size = 96,
-}) => {
-  const uid = useId().replace(/:/g, '');
-  return (
-    <Svg width={size} height={size} viewBox="0 0 110 110">
-      <Defs>
-        <LinearGradient id={`bsh-${uid}`} x1="0" y1="0" x2="0.2" y2="1">
-          <Stop offset="0" stopColor="#7AE872" />
-          <Stop offset="0.55" stopColor="#3CB854" />
-          <Stop offset="1" stopColor="#1D7530" />
-        </LinearGradient>
-        <LinearGradient id={`gate-${uid}`} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor="#E6AE68" />
-          <Stop offset="1" stopColor="#B87633" />
-        </LinearGradient>
-      </Defs>
-      {/* Cute wooden zoo gate slats peeking behind bush */}
-      <Rect x="18" y="18" width="14" height="74" rx="6" fill={`url(#gate-${uid})`} stroke={INK} strokeWidth="3.5" />
-      <Rect x="78" y="18" width="14" height="74" rx="6" fill={`url(#gate-${uid})`} stroke={INK} strokeWidth="3.5" />
-      <Rect x="14" y="34" width="82" height="12" rx="5" fill="#EAB472" stroke={INK} strokeWidth="3.2" />
-
-      {/* Lush puffy leafy bush */}
-      <Circle cx="34" cy="60" r="24" fill={`url(#bsh-${uid})`} stroke="#1A5425" strokeWidth="3.8" />
-      <Circle cx="76" cy="60" r="24" fill={`url(#bsh-${uid})`} stroke="#1A5425" strokeWidth="3.8" />
-      <Circle cx="55" cy="46" r="26" fill={`url(#bsh-${uid})`} stroke="#1A5425" strokeWidth="3.8" />
-      <Ellipse cx="55" cy="70" rx="38" ry="22" fill={`url(#bsh-${uid})`} stroke="#1A5425" strokeWidth="3.8" />
-
-      {/* Sunlit leaf highlights */}
-      <Ellipse cx="44" cy="36" rx="10" ry="5.5" fill="#CEFDC2" opacity="0.7" />
-      <Ellipse cx="72" cy="52" rx="7.5" ry="4.5" fill="#CEFDC2" opacity="0.58" />
-
-      {/* Cheerful tropical hibiscus flower */}
-      <Circle cx="76" cy="36" r="7" fill="#FF6F91" stroke={INK} strokeWidth="2.4" />
-      <Circle cx="85" cy="43" r="7" fill="#FF6F91" stroke={INK} strokeWidth="2.4" />
-      <Circle cx="74" cy="48" r="7" fill="#FF6F91" stroke={INK} strokeWidth="2.4" />
-      <Circle cx="78" cy="42" r="4.6" fill="#FFD952" />
-
-      {/* Golden mystery sparkle */}
-      <Path d="M 32 76 L 35 68 L 38 76 L 46 79 L 38 82 L 35 90 L 32 82 L 24 79 Z" fill="#FFE066" />
     </Svg>
   );
 });
