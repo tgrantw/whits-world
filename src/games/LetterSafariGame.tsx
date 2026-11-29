@@ -398,6 +398,8 @@ export const LetterSafariGame: React.FC = () => {
 
   const lockRef = useRef(false);
   const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueNextPromptRef = useRef(false);
 
   const clearNextTimer = useCallback(() => {
     if (nextTimerRef.current) {
@@ -406,22 +408,43 @@ export const LetterSafariGame: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => () => clearNextTimer(), [clearNextTimer]);
+  const clearPromptTimer = useCallback(() => {
+    if (promptTimerRef.current) {
+      clearTimeout(promptTimerRef.current);
+      promptTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearNextTimer();
+      clearPromptTimer();
+    };
+  }, [clearNextTimer, clearPromptTimer]);
 
   // Speak letter prompt warmly on each Play-mode round
+  // (queued cleanly on automatic round advances so "A! A is for Apple!" NEVER cuts off!)
   useEffect(() => {
+    clearPromptTimer();
     if (won || mode !== 'play') return;
-    const t = setTimeout(() => {
+    const shouldQueue = queueNextPromptRef.current;
+    queueNextPromptRef.current = false;
+    promptTimerRef.current = setTimeout(() => {
+      promptTimerRef.current = null;
+      if (lockRef.current || won) return;
       soundEngine.speakWord(
-        `Find ${round.target.letter}! ${round.target.letter} is for ${round.target.word}!`
+        `Find ${round.target.letter}! ${round.target.letter} is for ${round.target.word}!`,
+        shouldQueue ? { queue: true, minGapSec: 0.26 } : undefined
       );
     }, 240);
-    return () => clearTimeout(t);
-  }, [mode, round, won]);
+    return () => clearPromptTimer();
+  }, [clearPromptTimer, mode, round, won]);
 
   const startFresh = useCallback(
     (nextDiff: Difficulty) => {
       clearNextTimer();
+      clearPromptTimer();
+      queueNextPromptRef.current = false;
       lockRef.current = false;
       setDifficulty(nextDiff);
       setScore(0);
@@ -431,10 +454,11 @@ export const LetterSafariGame: React.FC = () => {
       setWon(false);
       setRound(buildLetterRound(nextDiff));
     },
-    [clearNextTimer]
+    [clearNextTimer, clearPromptTimer]
   );
 
   const handleReplayPrompt = useCallback(() => {
+    clearPromptTimer();
     soundEngine.unlock();
     if (round.target.animal) {
       soundEngine.playAnimalSound(round.target.animal);
@@ -444,11 +468,12 @@ export const LetterSafariGame: React.FC = () => {
     soundEngine.speakWord(
       `Find ${round.target.letter}! ${round.target.letter} is for ${round.target.word}!`
     );
-  }, [round.target]);
+  }, [clearPromptTimer, round.target]);
 
   const handleChooseLetter = useCallback(
     (chosen: LetterItem) => {
       if (lockRef.current || won) return;
+      clearPromptTimer();
       soundEngine.unlock();
 
       if (chosen.letter === round.target.letter) {
@@ -476,9 +501,10 @@ export const LetterSafariGame: React.FC = () => {
             setWon(true);
           } else {
             setMisses(0);
+            queueNextPromptRef.current = true;
             setRound(buildLetterRound(difficulty, round.target.letter));
           }
-        }, 1050);
+        }, 1650);
       } else {
         soundEngine.playGentleBounce();
         soundEngine.speakWord(`That's ${chosen.letter}! Find ${round.target.letter}!`);
@@ -487,7 +513,7 @@ export const LetterSafariGame: React.FC = () => {
         setFeedbackText(`That's ${chosen.letter}! Find ${round.target.letter}!`);
       }
     },
-    [addStar, clearNextTimer, collectSticker, difficulty, round.target, score, won]
+    [addStar, clearNextTimer, clearPromptTimer, collectSticker, difficulty, round.target, score, won]
   );
 
   const handleBoardTap = useCallback((item: LetterItem, idx: number) => {

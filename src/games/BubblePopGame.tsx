@@ -752,30 +752,46 @@ export const BubblePopGame: React.FC = () => {
     return () => clearTimeout(t);
   }, [bubbles, difficulty, goalCount, poppedCount, targetAnimal, won]);
 
+  const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearPromptTimer = useCallback(() => {
+    if (promptTimerRef.current) {
+      clearTimeout(promptTimerRef.current);
+      promptTimerRef.current = null;
+    }
+  }, []);
+
   // Speak warm guiding prompt when a Med/Hard target animal round starts (or Easy round 0)
   useEffect(() => {
+    clearPromptTimer();
     if (won) return;
-    const t = setTimeout(() => {
+    promptTimerRef.current = setTimeout(() => {
+      promptTimerRef.current = null;
+      if (won) return;
       if (difficulty > 1) {
-        soundEngine.speakWord(`Pop the ${getAnimalDisplayName(targetAnimal)} bubbles!`);
+        soundEngine.speakWord(
+          `Pop the ${getAnimalDisplayName(targetAnimal)} bubbles!`,
+          roundIdx > 0 ? { queue: true, minGapSec: 0.2 } : undefined
+        );
       } else if (roundIdx === 0) {
         soundEngine.speakWord('Pop the bubbles!');
       }
     }, 240);
-    return () => clearTimeout(t);
-  }, [difficulty, roundIdx, targetAnimal, won]);
+    return () => clearPromptTimer();
+  }, [clearPromptTimer, difficulty, roundIdx, targetAnimal, won]);
 
   const handlePortholeTap = useCallback(() => {
+    clearPromptTimer();
     soundEngine.unlock();
     soundEngine.playAnimalSound(targetAnimal);
     soundEngine.speakWord(`Pop the ${getAnimalDisplayName(targetAnimal)} bubbles!`);
     setHintActive(true);
     setTimeout(() => setHintActive(false), 1200);
-  }, [targetAnimal]);
+  }, [clearPromptTimer, targetAnimal]);
 
   const handlePopBubble = useCallback(
     (bubble: BubbleItem): boolean => {
       if (won || poppingUidsRef.current.has(bubble.uid)) return false;
+      clearPromptTimer();
 
       // Special Rainbow, Golden, and Mini split bubbles ALWAYS pop joyfully!
       const isSpecial = bubble.special !== 'normal';
@@ -983,7 +999,7 @@ export const BubblePopGame: React.FC = () => {
 
       return true;
     },
-    [won, difficulty, targetAnimal, goalCount, collectSticker, addStar]
+    [won, difficulty, targetAnimal, goalCount, collectSticker, addStar, clearPromptTimer]
   );
 
   const tankW = Math.min(980, width - 24);

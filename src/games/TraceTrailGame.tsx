@@ -669,6 +669,9 @@ export const TraceTrailGame: React.FC = () => {
   topicRef.current = topic;
 
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueNextPromptRef = useRef(false);
+
   const clearAdvanceTimer = useCallback(() => {
     if (advanceTimerRef.current) {
       clearTimeout(advanceTimerRef.current);
@@ -676,7 +679,19 @@ export const TraceTrailGame: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => () => clearAdvanceTimer(), [clearAdvanceTimer]);
+  const clearPromptTimer = useCallback(() => {
+    if (promptTimerRef.current) {
+      clearTimeout(promptTimerRef.current);
+      promptTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearAdvanceTimer();
+      clearPromptTimer();
+    };
+  }, [clearAdvanceTimer, clearPromptTimer]);
 
   const resetCurrentGlyphState = useCallback(() => {
     clearAdvanceTimer();
@@ -692,15 +707,23 @@ export const TraceTrailGame: React.FC = () => {
   }, [clearAdvanceTimer]);
 
   // Speak prompt whenever glyph or topic changes
+  // (queued cleanly on automatic glyph advances so "A! A is for Apple!" NEVER cuts off!)
   useEffect(() => {
+    clearPromptTimer();
     resetCurrentGlyphState();
-    const timer = setTimeout(() => {
-      if (!wonRef.current) {
-        soundEngine.speakWord(activeGlyph.promptPhrase);
+    const shouldQueue = queueNextPromptRef.current;
+    queueNextPromptRef.current = false;
+    promptTimerRef.current = setTimeout(() => {
+      promptTimerRef.current = null;
+      if (!wonRef.current && !traceRef.current.glyphDone) {
+        soundEngine.speakWord(
+          activeGlyph.promptPhrase,
+          shouldQueue ? { queue: true, minGapSec: 0.26 } : undefined
+        );
       }
     }, 220);
-    return () => clearTimeout(timer);
-  }, [activeGlyph, resetCurrentGlyphState]);
+    return () => clearPromptTimer();
+  }, [activeGlyph, clearPromptTimer, resetCurrentGlyphState]);
 
   const spawnSparkles = useCallback((x: number, y: number, count: number, hex?: string) => {
     const list = traceRef.current.sparkles;
@@ -745,6 +768,7 @@ export const TraceTrailGame: React.FC = () => {
     if (tr.glyphDone) return;
     tr.glyphDone = true;
     tr.isDragging = false;
+    clearPromptTimer();
     setGlyphDone(true);
 
     const g = glyphRef.current;
@@ -769,13 +793,14 @@ export const TraceTrailGame: React.FC = () => {
         addStar(1);
         wonRef.current = true;
         setWon(true);
-      }, 1150);
+      }, 1250);
     } else {
       advanceTimerRef.current = setTimeout(() => {
+        queueNextPromptRef.current = true;
         setGlyphIdx((prev) => prev + 1);
-      }, 1500);
+      }, 1850);
     }
-  }, [addStar, clearAdvanceTimer, collectSticker, spawnSparkles]);
+  }, [addStar, clearAdvanceTimer, clearPromptTimer, collectSticker, spawnSparkles]);
 
   // Process a finger position on the 2D tracing slate
   const applyTracePoint = useCallback(

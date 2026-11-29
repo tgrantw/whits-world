@@ -795,7 +795,6 @@ export const ZooPlaygroundGame: React.FC = () => {
     if (items.length === 0) return;
     soundEngine.unlock();
     soundEngine.playCardFlip();
-    soundEngine.speakWord('All clear!');
     setUndoClearedItems(items);
     setItems([]);
     setSelectedUid(null);

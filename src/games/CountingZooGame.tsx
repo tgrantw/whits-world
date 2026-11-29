@@ -313,23 +313,49 @@ export const CountingZooGame: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => () => clearNextTimer(), [clearNextTimer]);
+  const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueNextPromptRef = useRef(false);
+
+  const clearPromptTimer = useCallback(() => {
+    if (promptTimerRef.current) {
+      clearTimeout(promptTimerRef.current);
+      promptTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearNextTimer();
+      clearPromptTimer();
+    };
+  }, [clearNextTimer, clearPromptTimer]);
 
   const animalLabel =
     round.count === 1 ? round.animal.singular : round.animal.plural;
 
   // Speak the counting prompt warmly on each new round
+  // (queued cleanly on automatic round advances so "Three! 3 Elephants!" NEVER cuts off!)
   useEffect(() => {
+    clearPromptTimer();
     if (won) return;
-    const t = setTimeout(() => {
-      soundEngine.speakWord(`How many ${round.animal.plural}?`);
+    const shouldQueue = queueNextPromptRef.current;
+    queueNextPromptRef.current = false;
+    promptTimerRef.current = setTimeout(() => {
+      promptTimerRef.current = null;
+      if (lockRef.current || won) return;
+      soundEngine.speakWord(
+        `How many ${round.animal.plural}?`,
+        shouldQueue ? { queue: true, minGapSec: 0.26 } : undefined
+      );
     }, 240);
-    return () => clearTimeout(t);
-  }, [round, won]);
+    return () => clearPromptTimer();
+  }, [clearPromptTimer, round, won]);
 
   const startFresh = useCallback(
     (nextDiff: Difficulty) => {
       clearNextTimer();
+      clearPromptTimer();
+      queueNextPromptRef.current = false;
       lockRef.current = false;
       setDifficulty(nextDiff);
       setScore(0);
@@ -340,12 +366,13 @@ export const CountingZooGame: React.FC = () => {
       setWon(false);
       setRound(buildCountRound(nextDiff));
     },
-    [clearNextTimer]
+    [clearNextTimer, clearPromptTimer]
   );
 
   const handleTapAnimal = useCallback(
     (idx: number) => {
       if (lockRef.current || won) return;
+      clearPromptTimer();
       soundEngine.unlock();
 
       setCountedOrder((prev) => {
@@ -369,12 +396,13 @@ export const CountingZooGame: React.FC = () => {
         return next;
       });
     },
-    [animalLabel, round.count, won]
+    [animalLabel, clearPromptTimer, round.count, won]
   );
 
   const handleChooseNumber = useCallback(
     (num: number) => {
       if (lockRef.current || won) return;
+      clearPromptTimer();
       soundEngine.unlock();
 
       if (num === round.count) {
@@ -406,9 +434,10 @@ export const CountingZooGame: React.FC = () => {
             setWon(true);
           } else {
             setMisses(0);
+            queueNextPromptRef.current = true;
             setRound(buildCountRound(difficulty, round.count, round.animal.kind));
           }
-        }, 1050);
+        }, 1500);
       } else {
         soundEngine.playGentleBounce();
         soundEngine.speakWord(
@@ -419,7 +448,7 @@ export const CountingZooGame: React.FC = () => {
         setFeedbackText(`That's ${num}! Tap each friend to count!`);
       }
     },
-    [addStar, animalLabel, clearNextTimer, collectSticker, difficulty, round, score, won]
+    [addStar, animalLabel, clearNextTimer, clearPromptTimer, collectSticker, difficulty, round, score, won]
   );
 
   const allCounted = countedOrder.length === round.count;
@@ -483,6 +512,7 @@ export const CountingZooGame: React.FC = () => {
         {/* Spoken Prompt Pill */}
         <TactileButton
           onPress={() => {
+            clearPromptTimer();
             soundEngine.unlock();
             soundEngine.playAnimalSound(round.animal.kind);
             soundEngine.speakWord(`How many ${round.animal.plural}?`);

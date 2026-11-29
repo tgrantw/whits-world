@@ -514,6 +514,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     ) {
       markSampleUsedFor(activeGameRef.current);
     }
+    soundEngine.stopVoice();
     soundEngine.playCardFlip();
     setIsSampleSession(false);
     setLatestUnlockedAccessory(null);

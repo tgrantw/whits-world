@@ -389,6 +389,8 @@ export const ColorSafariGame: React.FC = () => {
 
   const lockRef = useRef(false);
   const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueNextPromptRef = useRef(false);
 
   const clearNextTimer = useCallback(() => {
     if (nextTimerRef.current) {
@@ -397,20 +399,43 @@ export const ColorSafariGame: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => () => clearNextTimer(), [clearNextTimer]);
+  const clearPromptTimer = useCallback(() => {
+    if (promptTimerRef.current) {
+      clearTimeout(promptTimerRef.current);
+      promptTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearNextTimer();
+      clearPromptTimer();
+    };
+  }, [clearNextTimer, clearPromptTimer]);
 
   // Speak the target color warmly whenever a new round starts
+  // (queued cleanly after automatic round transitions so "Yes! <Color>!" NEVER cuts off!)
   useEffect(() => {
+    clearPromptTimer();
     if (won) return;
-    const t = setTimeout(() => {
-      soundEngine.speakWord(`Find ${round.target.name}!`);
+    const shouldQueue = queueNextPromptRef.current;
+    queueNextPromptRef.current = false;
+    promptTimerRef.current = setTimeout(() => {
+      promptTimerRef.current = null;
+      if (lockRef.current || won) return;
+      soundEngine.speakWord(
+        `Find ${round.target.name}!`,
+        shouldQueue ? { queue: true, minGapSec: 0.24 } : undefined
+      );
     }, 220);
-    return () => clearTimeout(t);
-  }, [round, won]);
+    return () => clearPromptTimer();
+  }, [clearPromptTimer, round, won]);
 
   const startFresh = useCallback(
     (nextDiff: Difficulty) => {
       clearNextTimer();
+      clearPromptTimer();
+      queueNextPromptRef.current = false;
       lockRef.current = false;
       setDifficulty(nextDiff);
       setScore(0);
@@ -421,18 +446,20 @@ export const ColorSafariGame: React.FC = () => {
       setWon(false);
       setRound(buildRound(nextDiff));
     },
-    [clearNextTimer]
+    [clearNextTimer, clearPromptTimer]
   );
 
   const handleReplayPrompt = useCallback(() => {
+    clearPromptTimer();
     soundEngine.unlock();
     soundEngine.playNote(round.target.noteFreq);
     soundEngine.speakWord(`Find ${round.target.name}!`);
-  }, [round.target]);
+  }, [clearPromptTimer, round.target]);
 
   const handleChoice = useCallback(
     (chosen: ColorEntry) => {
       if (lockRef.current || won) return;
+      clearPromptTimer();
       soundEngine.unlock();
 
       if (chosen.id === round.target.id) {
@@ -458,9 +485,10 @@ export const ColorSafariGame: React.FC = () => {
           } else {
             setMisses(0);
             setMascotMood('idle');
+            queueNextPromptRef.current = true;
             setRound(buildRound(difficulty, round.target.id));
           }
-        }, 950);
+        }, 1350);
       } else {
         soundEngine.playGentleBounce();
         soundEngine.speakWord(`That's ${chosen.name}! Find ${round.target.name}!`);
@@ -470,7 +498,7 @@ export const ColorSafariGame: React.FC = () => {
         setFeedbackText(`That's ${chosen.name}! Try ${round.target.name}!`);
       }
     },
-    [addStar, clearNextTimer, difficulty, round.target, score, won]
+    [addStar, clearNextTimer, clearPromptTimer, difficulty, round.target, score, won]
   );
 
   const choiceCount = round.choices.length;

@@ -223,6 +223,13 @@ class SoundEngine {
     }
   }
 
+  /** Cleanly stops any active or queued voice speech (e.g. when returning to Home) */
+  public stopVoice(): void {
+    this.speechToken += 1;
+    this.stopActiveVoice();
+    this.voiceChain = Promise.resolve();
+  }
+
   public isMuted(): boolean {
     return this.muted;
   }
