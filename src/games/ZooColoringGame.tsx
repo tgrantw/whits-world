@@ -1647,7 +1647,11 @@ export const ZooColoringGame: React.FC = () => {
             });
             shared = true;
           }
-        } catch {
+        } catch (err) {
+          // If the user dismissed the share sheet, exit cleanly without forcing a download
+          if (err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError') {
+            return;
+          }
           // Fall back to direct PNG download
         }
       }
@@ -1940,8 +1944,8 @@ export const ZooColoringGame: React.FC = () => {
           onPress={handleClearPage}
           accessibilityLabel="Fresh blank page"
         >
-          <View style={styles.iconToolBtn}>
-            <StoryIcon name="sparkle" size={18} />
+          <View style={[styles.iconToolBtn, styles.clearToolBtn]}>
+            <StoryIcon name="trash" size={17} color="#B83932" />
           </View>
         </TactileButton>
 
@@ -2339,6 +2343,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(122, 82, 44, 0.3)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  clearToolBtn: {
+    backgroundColor: '#FFE8E5',
+    borderColor: 'rgba(184, 57, 50, 0.48)',
   },
   iconToolText: {
     fontSize: 16,

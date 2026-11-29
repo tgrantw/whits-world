@@ -109,8 +109,9 @@ const CanopyButterfly: React.FC<{
   accent: string;
   duration: number;
   delay: number;
+  screenWidth: number;
   reverse?: boolean;
-}> = ({ top, color, accent, duration, delay, reverse = false }) => {
+}> = ({ top, color, accent, duration, delay, screenWidth, reverse = false }) => {
   const glide = useRef(new Animated.Value(0)).current;
   const flap = useRef(new Animated.Value(0)).current;
 
@@ -157,9 +158,10 @@ const CanopyButterfly: React.FC<{
     };
   }, [glide, flap, duration, delay]);
 
+  const spanX = Math.max(360, Math.min(screenWidth, 1220)) + 48;
   const translateX = glide.interpolate({
     inputRange: [0, 1],
-    outputRange: reverse ? [360, -48] : [-48, 360],
+    outputRange: reverse ? [spanX, -48] : [-48, spanX],
   });
   const translateY = glide.interpolate({
     inputRange: [0, 0.25, 0.5, 0.75, 1],
@@ -202,7 +204,7 @@ const CanopyButterfly: React.FC<{
 };
 
 /** Gentle ambient layer for the Home Screen: sunlit fireflies, butterflies, and swaying canopy leaves */
-const HomeAmbientLayer: React.FC = () => {
+const HomeAmbientLayer: React.FC<{ screenWidth: number }> = ({ screenWidth }) => {
   const leafSway = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -302,6 +304,7 @@ const HomeAmbientLayer: React.FC = () => {
         accent="#F29E56"
         duration={11500}
         delay={200}
+        screenWidth={screenWidth}
       />
       <CanopyButterfly
         top={118}
@@ -309,6 +312,7 @@ const HomeAmbientLayer: React.FC = () => {
         accent="#FAD9E4"
         duration={13800}
         delay={4200}
+        screenWidth={screenWidth}
         reverse
       />
     </View>
@@ -382,7 +386,7 @@ export const HomeScreen: React.FC = () => {
     openParentGate,
     openStarJar,
   } = useApp();
-  const { isTablet, isTabletLandscape } = useResponsive();
+  const { isTablet, isTabletLandscape, width } = useResponsive();
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const gridScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
@@ -489,7 +493,7 @@ export const HomeScreen: React.FC = () => {
                 style={[
                   styles.catPill,
                   isTablet && styles.catPillTablet,
-                  { flexDirection: 'row', alignItems: 'center', gap: 5 },
+                  { flexDirection: 'row', alignItems: 'center', gap: isTablet ? 5 : 3.5 },
                   active && {
                     backgroundColor: cat.activeBg,
                     borderColor: cat.activeBorder,
@@ -497,7 +501,7 @@ export const HomeScreen: React.FC = () => {
                   },
                 ]}
               >
-                <StoryIcon name={cat.icon} size={isTablet ? 17 : 14} />
+                <StoryIcon name={cat.icon} size={isTablet ? 17 : 13} />
                 <Text
                   style={[
                     styles.catPillText,
@@ -714,7 +718,7 @@ export const HomeScreen: React.FC = () => {
           : null,
       ]}
     >
-      <HomeAmbientLayer />
+      <HomeAmbientLayer screenWidth={width} />
 
       {/* Top Bar: Quiet Parent & Audio Controls on Top-Right (top-left kept open so exiting games via Home never accidentally taps Whit's Toybox!) */}
       <View style={[styles.topBar, isTablet && styles.topBarTablet]}>
@@ -888,6 +892,7 @@ export const HomeScreen: React.FC = () => {
                 size={mascotSize}
                 interactive
                 cycleAccessoryOnTap
+                allowScroll
               />
             </View>
             <AnimatedSignpost
@@ -1366,23 +1371,25 @@ const styles = StyleSheet.create({
   },
   catBar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
+    alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 249, 236, 0.92)',
     borderRadius: 999,
     borderWidth: 2.5,
     borderColor: COLORS.woodBorder,
     borderBottomWidth: 5,
-    padding: 4,
-    gap: 4,
+    padding: 3,
+    gap: 2,
+    maxWidth: '100%',
   },
   catBarTablet: {
     padding: 5,
     gap: 6,
   },
   catPill: {
-    paddingVertical: 6,
-    paddingHorizontal: 11,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: 'transparent',
@@ -1392,7 +1399,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   catPillText: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '800',
     color: COLORS.inkMuted,
   },

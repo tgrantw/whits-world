@@ -121,7 +121,7 @@ export const PaywallModal: React.FC = () => {
         bestId = id as GameId;
       }
     }
-    if (!bestId) return 'Ready to explore!';
+    if (!bestId) return 'Let’s play!';
     return GAMES.find((g) => g.id === bestId)?.title || 'Zoo Coloring';
   }, [parentStats.byGame]);
 
@@ -146,7 +146,7 @@ export const PaywallModal: React.FC = () => {
       {
         icon: 'puzzle',
         label: 'Puzzles',
-        active: Boolean((bg['shape-sorter'] || 0) + (bg['jungle-jigsaw'] || 0) + (bg['size-sorter'] || 0) + (bg['baby-match'] || 0) > 0),
+        active: Boolean((bg['shape-sorter'] || 0) + (bg['jungle-jigsaw'] || 0) + (bg['size-sorter'] || 0) + (bg['baby-match'] || 0) + (bg['animal-peekaboo'] || 0) > 0),
       },
       {
         icon: 'music',

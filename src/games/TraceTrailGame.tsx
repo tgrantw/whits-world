@@ -272,7 +272,7 @@ const LETTER_GLYPHS: GlyphSpec[] = [
     celebratePhrase: 'M is for Monkey!',
     animal: 'monkey',
     strokes: [
-      [[20, 86], [20, 14]],
+      [[20, 14], [20, 86]],
       [[20, 14], [50, 56], [80, 14]],
       [[80, 14], [80, 86]],
     ],
@@ -285,9 +285,9 @@ const LETTER_GLYPHS: GlyphSpec[] = [
     celebratePhrase: 'N is for Nest!',
     icon: 'nest',
     strokes: [
-      [[24, 86], [24, 14]],
+      [[24, 14], [24, 86]],
       [[24, 14], [76, 86]],
-      [[76, 86], [76, 14]],
+      [[76, 14], [76, 86]],
     ],
   },
   {
@@ -608,11 +608,13 @@ function drawStarPath(
  *   vivid Crayon & Rainbow Magic paint, sparkle trail, and neural human voice for every glyph!
  */
 export const TraceTrailGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, width, height } = useResponsive();
 
   const [topic, setTopic] = useState<TraceTopic>('letters');
-  const [difficulty, setDifficulty] = useState<Difficulty>(1);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('trace-trail')
+  );
   const [glyphIdx, setGlyphIdx] = useState(0);
   const [colorId, setColorId] = useState('rainbow');
   const [tracedThisRound, setTracedThisRound] = useState(0);

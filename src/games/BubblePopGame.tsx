@@ -655,15 +655,17 @@ function ensurePlayableTarget(
  * and Golden Star Surprise Bubbles (+1 bonus Star Jar star & sparkle shower!).
  */
 export const BubblePopGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape, width, height } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('bubble-pop')
+  );
   const [roundIdx, setRoundIdx] = useState(0);
   const [targetAnimal, setTargetAnimal] = useState<ExhibitAnimalKind>('whale');
   const [poppedCount, setPoppedCount] = useState(0);
   const [bubbles, setBubbles] = useState<BubbleItem[]>(() =>
-    buildBubbles(2, 'whale', 0)
+    buildBubbles(getSavedDifficulty('bubble-pop'), 'whale', 0)
   );
   const [hintActive, setHintActive] = useState(false);
   const [won, setWon] = useState(false);

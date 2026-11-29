@@ -595,10 +595,12 @@ function drawFishBasket(
  * - Direct non-passive touch & pointer sliding/tapping for 0ms tablet responsiveness.
  */
 export const ArcticCatchGame: React.FC = () => {
-  const { addStar, collectSticker, goHome, bedtimeReached } = useApp();
+  const { addStar, collectSticker, goHome, bedtimeReached, getSavedDifficulty } = useApp();
   const { isTablet, width, height } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('arctic-catch')
+  );
   const [buddyIdx, setBuddyIdx] = useState(0);
   const [caughtCount, setCaughtCount] = useState(0);
   const [won, setWon] = useState(false);

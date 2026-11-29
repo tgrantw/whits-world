@@ -1137,10 +1137,17 @@ export const ZooBandGame: React.FC = () => {
         </View>
 
         {/* Tappable & glissando-ready Black Keys positioned accurately between white keys */}
-        <View style={styles.pianoBlackOverlay} pointerEvents="box-none">
+        <View
+          style={[
+            styles.pianoBlackOverlay,
+            !isTablet && { height: '46%' },
+          ]}
+          pointerEvents="box-none"
+        >
           {BLACK_PIANO_KEYS.map((bk) => {
             const active = !!activeKeys[bk.id];
-            const leftPct = (bk.afterWhiteIdx + 1) * 12.5 - 3.6;
+            const keyW = isTablet ? 7.2 : 9.0;
+            const leftPct = (bk.afterWhiteIdx + 1) * 12.5 - keyW / 2;
             const targetProps = makeDeckTargetProps(bk.id, () => {
               soundEngine.unlock();
               soundEngine.playPianoNote(bk.freq);
@@ -1155,7 +1162,7 @@ export const ZooBandGame: React.FC = () => {
                 accessibilityLabel="Piano sharp key"
                 style={[
                   styles.pianoBlackKey,
-                  { left: `${leftPct}%` },
+                  { left: `${leftPct}%`, width: `${keyW}%` },
                   active && {
                     backgroundColor: '#6E503B',
                     transform: [{ translateY: 3 }],

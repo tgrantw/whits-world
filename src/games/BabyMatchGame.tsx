@@ -110,21 +110,32 @@ const SnuggleHeartPop: React.FC<{ size: number }> = ({ size }) => {
  * - Warm studio neural voice ("Baby Elephant!" -> "Mama and Baby Elephant!").
  */
 export const BabyMatchGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('baby-match')
+  );
   const [setIdx, setSetIdx] = useState(0);
   const [matched, setMatched] = useState<ExhibitAnimalKind[]>([]);
-  const [babyOrder, setBabyOrder] = useState<ExhibitAnimalKind[]>(() =>
-    shuffle(NURSERY_SETS[0].animals.slice(0, 3))
-  );
+  const [babyOrder, setBabyOrder] = useState<ExhibitAnimalKind[]>(() => {
+    const d = getSavedDifficulty('baby-match');
+    const cnt = d === 1 ? 2 : d === 2 ? 3 : 4;
+    return shuffle(NURSERY_SETS[0].animals.slice(0, cnt));
+  });
   const [selectedBaby, setSelectedBaby] = useState<ExhibitAnimalKind | null>(null);
   const [hoveredMama, setHoveredMama] = useState<ExhibitAnimalKind | null>(null);
   const [hintMama, setHintMama] = useState<ExhibitAnimalKind | null>(null);
   const [won, setWon] = useState(false);
 
   const mamaRefs = useRef<Record<string, MeasurableNode>>({});
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    };
+  }, []);
 
   const currentSet = NURSERY_SETS[setIdx % NURSERY_SETS.length];
   const pairCount = difficulty === 1 ? 2 : difficulty === 2 ? 3 : 4;
@@ -133,6 +144,7 @@ export const BabyMatchGame: React.FC = () => {
 
   const loadSet = useCallback(
     (nextIdx: number, nextDiff: Difficulty = difficulty) => {
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
       const nextSet = NURSERY_SETS[nextIdx % NURSERY_SETS.length];
       const cnt = nextDiff === 1 ? 2 : nextDiff === 2 ? 3 : 4;
       setSetIdx(nextIdx);
@@ -229,15 +241,25 @@ export const BabyMatchGame: React.FC = () => {
     [hitPadding, reuniteBaby]
   );
 
-  const handleBabyTap = useCallback((animal: ExhibitAnimalKind) => {
-    soundEngine.unlock();
-    soundEngine.speakWord(`Baby ${getAnimalDisplayName(animal)}!`);
-    setSelectedBaby((prev) => (prev === animal ? null : animal));
-    setHintMama(animal);
-    setTimeout(() => {
-      setHintMama((prev) => (prev === animal ? null : prev));
-    }, 1100);
-  }, []);
+  const handleBabyTap = useCallback(
+    (animal: ExhibitAnimalKind) => {
+      soundEngine.unlock();
+      if (selectedBaby === animal) {
+        setSelectedBaby(null);
+        setHintMama(null);
+        if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+        return;
+      }
+      soundEngine.speakWord(`Baby ${getAnimalDisplayName(animal)}!`);
+      setSelectedBaby(animal);
+      setHintMama(animal);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = setTimeout(() => {
+        setHintMama((prev) => (prev === animal ? null : prev));
+      }, 1100);
+    },
+    [selectedBaby]
+  );
 
   const handleMamaTap = useCallback(
     (animal: ExhibitAnimalKind) => {
@@ -252,7 +274,8 @@ export const BabyMatchGame: React.FC = () => {
       } else if (selectedBaby) {
         soundEngine.playGentleBounce();
         setHintMama(selectedBaby);
-        setTimeout(() => {
+        if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = setTimeout(() => {
           setHintMama((prev) => (prev === selectedBaby ? null : prev));
         }, 900);
       } else {
@@ -264,19 +287,22 @@ export const BabyMatchGame: React.FC = () => {
   );
 
   const isFour = pairCount === 4;
+  const isPhoneFourGrid = isFour && !isTablet;
   const mamaSize = isFour
     ? isTabletLandscape
       ? 122
       : isTablet
       ? 110
-      : 76
+      : 92
     : isTabletLandscape
     ? 148
     : isTablet
     ? 136
     : 98;
-  const babySize = Math.round(mamaSize * 0.64);
-  const babyTrayTile = babySize + (isTablet ? 26 : 16);
+  const babySize = isPhoneFourGrid ? 58 : Math.round(mamaSize * 0.64);
+  const babyTrayTile = isPhoneFourGrid
+    ? babySize + 14
+    : babySize + (isTablet ? 26 : 16);
   const bibSize = Math.max(20, Math.round(babySize * 0.36));
 
   return (
@@ -299,7 +325,13 @@ export const BabyMatchGame: React.FC = () => {
         ]}
       >
         {/* Frameless Leafy Meadow Mama Cushions */}
-        <View style={[styles.nurseryRow, isTablet && { gap: 18 }]}>
+        <View
+          style={[
+            styles.nurseryRow,
+            isTablet && { gap: 18 },
+            isPhoneFourGrid && styles.nurseryGridPhone,
+          ]}
+        >
           {activeAnimals.map((animal, idx) => {
             const isReunited = matched.includes(animal);
             const isGlow =
@@ -315,7 +347,10 @@ export const BabyMatchGame: React.FC = () => {
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`Mama ${animal}`}
-                style={[{ flex: 1 }, mamaTap.webStyle]}
+                style={[
+                  isPhoneFourGrid ? styles.mamaCellPhoneGrid : { flex: 1 },
+                  mamaTap.webStyle,
+                ]}
                 {...mamaTap.webProps}
               >
                 <View
@@ -325,6 +360,7 @@ export const BabyMatchGame: React.FC = () => {
                   pointerEvents="none"
                   style={[
                     styles.mamaCushion,
+                    isPhoneFourGrid && styles.mamaCushionPhoneGrid,
                     {
                       backgroundColor: currentSet.cushionBg[idx % currentSet.cushionBg.length],
                       borderRadius: isTablet ? 34 : 24,
@@ -336,7 +372,12 @@ export const BabyMatchGame: React.FC = () => {
                   <View style={styles.mamaPairRow}>
                     <ZooExhibitAnimalSvg animal={animal} size={mamaSize} />
                     {isReunited && (
-                      <View style={styles.snuggledBaby}>
+                      <View
+                        style={[
+                          styles.snuggledBaby,
+                          isPhoneFourGrid && { marginLeft: -16 },
+                        ]}
+                      >
                         <ZooExhibitAnimalSvg
                           animal={animal}
                           size={Math.round(babySize * 0.92)}
@@ -448,6 +489,15 @@ const styles = StyleSheet.create({
     gap: 10,
     zIndex: 10,
   },
+  nurseryGridPhone: {
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
+    columnGap: 10,
+  },
+  mamaCellPhoneGrid: {
+    width: '48.2%',
+  },
   mamaCushion: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -463,6 +513,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 10,
     elevation: 5,
+  },
+  mamaCushionPhoneGrid: {
+    minHeight: 122,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
   },
   mamaCushionGlow: {
     borderColor: COLORS.sunGold,

@@ -148,15 +148,17 @@ function weightForSizeTier(tier: SizeTier): ZooAnimalWeight {
  * with weight-appropriate animal breathing, clean drag lift, celebrate hops & Med (2) default.
  */
 export const SizeSorterGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('size-sorter')
+  );
   const [setIdx, setSetIdx] = useState(0);
   const [placed, setPlaced] = useState<SizeTier[]>([]);
   const [burstMap, setBurstMap] = useState<Record<string, number>>({});
   const [trayOrder, setTrayOrder] = useState<SizeTier[]>(() =>
-    shuffledTiersFor(getActiveSet(0, 2))
+    shuffledTiersFor(getActiveSet(0, getSavedDifficulty('size-sorter')))
   );
   const [selectedTier, setSelectedTier] = useState<SizeTier | null>(null);
   const [draggingTier, setDraggingTier] = useState<SizeTier | null>(null);

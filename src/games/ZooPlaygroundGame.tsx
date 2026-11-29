@@ -30,7 +30,13 @@ import { soundEngine } from '../services/sound';
 import { COLORS, getAnimalDisplayName } from '../theme';
 import { drawCanvasStar, drawCanvasStickerIcon } from '../utils/canvasIcons';
 
-type HabitatId = 'clearing' | 'arctic' | 'aquarium' | 'farm';
+type HabitatId =
+  | 'clearing'
+  | 'arctic'
+  | 'aquarium'
+  | 'farm'
+  | 'savanna'
+  | 'sanctuary';
 type ToyPropId =
   | 'sun'
   | 'rainbow'
@@ -97,6 +103,22 @@ const HABITATS: {
     spoken: 'Sunny Farm!',
     asset: STORYBOOK_ASSETS.bgFarm,
     bgTint: '#A8CF7A',
+  },
+  {
+    id: 'savanna',
+    label: 'Savanna',
+    icon: 'sun',
+    spoken: 'Sunshine!',
+    asset: STORYBOOK_ASSETS.bgSavanna,
+    bgTint: '#E6C27A',
+  },
+  {
+    id: 'sanctuary',
+    label: 'Bamboo',
+    icon: 'tree',
+    spoken: 'Bamboo!',
+    asset: STORYBOOK_ASSETS.bgSanctuary,
+    bgTint: '#9EC98A',
   },
 ];
 
@@ -704,11 +726,14 @@ export const ZooPlaygroundGame: React.FC = () => {
 
   const partyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const burstTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   useEffect(() => {
     return () => {
       if (partyTimerRef.current) clearTimeout(partyTimerRef.current);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      Object.values(burstTimersRef.current).forEach((t) => clearTimeout(t));
+      burstTimersRef.current = {};
     };
   }, []);
 
@@ -729,7 +754,20 @@ export const ZooPlaygroundGame: React.FC = () => {
   const baseStickerSize = isTablet ? 116 : 86;
 
   const triggerBurst = useCallback((uid: string) => {
-    setBurstMap((prev) => ({ ...prev, [uid]: Date.now() }));
+    const tick = Date.now();
+    setBurstMap((prev) => ({ ...prev, [uid]: tick }));
+    if (burstTimersRef.current[uid]) {
+      clearTimeout(burstTimersRef.current[uid]);
+    }
+    burstTimersRef.current[uid] = setTimeout(() => {
+      delete burstTimersRef.current[uid];
+      setBurstMap((prev) => {
+        if (prev[uid] !== tick) return prev;
+        const next = { ...prev };
+        delete next[uid];
+        return next;
+      });
+    }, 1150);
   }, []);
 
   const playStickerReaction = useCallback(
@@ -974,8 +1012,12 @@ export const ZooPlaygroundGame: React.FC = () => {
             });
             shared = true;
           }
-        } catch {
-          // User canceled share or unsupported; fall back cleanly to PNG download
+        } catch (err) {
+          // If the user dismissed the share sheet, exit cleanly without forcing a download
+          if (err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError') {
+            return;
+          }
+          // Unsupported share; fall back cleanly to PNG download
         }
       }
 
@@ -1011,7 +1053,7 @@ export const ZooPlaygroundGame: React.FC = () => {
 
       {/* Top Habitat Switcher + Party Time + Save Photo */}
       <View style={[styles.topControls, isTablet && styles.topControlsTablet]}>
-        <View style={styles.habitatRow}>
+        <View style={[styles.habitatRow, !isTablet && styles.habitatRowPhone]}>
           {HABITATS.map((h) => {
             const active = h.id === habitat;
             return (
@@ -1024,21 +1066,25 @@ export const ZooPlaygroundGame: React.FC = () => {
                   setHabitat(h.id);
                 }}
                 accessibilityLabel={`Switch habitat to ${h.label}`}
+                style={!isTablet ? styles.habBtnPhone : undefined}
               >
                 <View
                   style={[
                     styles.habPill,
+                    !isTablet && styles.habPillPhone,
                     isTablet && styles.habPillTablet,
                     active && styles.habPillActive,
                   ]}
                 >
-                  <StoryIcon name={h.icon} size={isTablet ? 17 : 15} />
+                  <StoryIcon name={h.icon} size={isTablet ? 16 : 14} />
                   <Text
                     style={[
                       styles.habPillText,
-                      isTablet && { fontSize: 14 },
+                      !isTablet && { fontSize: 12 },
+                      isTablet && { fontSize: 13.5 },
                       active && styles.habPillTextActive,
                     ]}
+                    numberOfLines={1}
                   >
                     {h.label}
                   </Text>
@@ -1410,9 +1456,18 @@ const styles = StyleSheet.create({
     gap: 6,
     flexWrap: 'wrap',
   },
+  habitatRowPhone: {
+    width: '100%',
+    justifyContent: 'space-between',
+    gap: 5,
+  },
+  habBtnPhone: {
+    width: '31.8%',
+  },
   habPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
     backgroundColor: 'rgba(255, 249, 236, 0.92)',
     borderRadius: 16,
@@ -1422,8 +1477,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
+  habPillPhone: {
+    width: '100%',
+    paddingHorizontal: 6,
+    paddingVertical: 4.5,
+    gap: 4,
+  },
   habPillTablet: {
-    paddingHorizontal: 13,
+    paddingHorizontal: 11,
     paddingVertical: 6,
   },
   habPillActive: {

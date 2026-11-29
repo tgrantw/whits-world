@@ -374,12 +374,16 @@ const ColorChoiceCard: React.FC<{
  * - Instant 0ms tablet touch via makeInstantTapProps
  */
 export const ColorSafariGame: React.FC = () => {
-  const { addStar, goHome } = useApp();
+  const { addStar, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(1);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('color-match')
+  );
   const [score, setScore] = useState(0);
-  const [round, setRound] = useState<ColorRound>(() => buildRound(1));
+  const [round, setRound] = useState<ColorRound>(() =>
+    buildRound(getSavedDifficulty('color-match'))
+  );
   const [misses, setMisses] = useState(0);
   const [wiggleMap, setWiggleMap] = useState<Record<string, number>>({});
   const [celebratingId, setCelebratingId] = useState<string | null>(null);

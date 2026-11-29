@@ -168,14 +168,16 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
 
         {difficulty !== undefined && onDifficultyChange && (
           <View style={[styles.diffGroup, isTablet && { gap: 7 }]}>
-            <Text
-              style={[
-                styles.diffLabel,
-                isTablet && styles.diffLabelTablet,
-              ]}
-            >
-              Difficulty:
-            </Text>
+            {(isTablet || !showSampleBadge) && (
+              <Text
+                style={[
+                  styles.diffLabel,
+                  isTablet && styles.diffLabelTablet,
+                ]}
+              >
+                Difficulty:
+              </Text>
+            )}
             <View style={[styles.diffTrack, isTablet && styles.diffTrackTablet]}>
               {DIFF_META.map((item) => {
                 const active = difficulty === item.level;
@@ -192,7 +194,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                       }
                     }}
                     accessibilityLabel={item.a11yLabel}
-                    style={{ minWidth: isTablet ? 58 : 42 }}
+                    style={{ minWidth: isTablet ? 60 : 46 }}
                   >
                     <View
                       style={[
@@ -369,16 +371,18 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   diffBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6.5,
+    minHeight: 33,
     borderRadius: 11,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   diffBtnTablet: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    minHeight: 38,
     borderRadius: 13,
   },
   diffBtnInactive: {
@@ -386,7 +390,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   diffBtnText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   diffBtnTextTablet: {

@@ -1120,10 +1120,12 @@ const LivingExhibitAnimal: React.FC<{
  * - Synchronized victory animal chorus before CelebrationOverlay!
  */
 export const ShapeSorterGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape, width, height } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('shape-sorter')
+  );
   const [stageIdx, setStageIdx] = useState(0);
   const [solvedExhibits, setSolvedExhibits] = useState<string[]>(() =>
     loadSavedSolvedExhibits()
@@ -1133,7 +1135,7 @@ export const ShapeSorterGame: React.FC = () => {
   const [namePillMap, setNamePillMap] = useState<Record<string, number>>({});
   const [wiggleMap, setWiggleMap] = useState<Record<string, number>>({});
   const [trayItems, setTrayItems] = useState<ExhibitAnimalSpot[]>(() =>
-    shuffle(getExhibitSpots(ZOO_EXHIBITS[0], 2, 0))
+    shuffle(getExhibitSpots(ZOO_EXHIBITS[0], getSavedDifficulty('shape-sorter'), 0))
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [clueItemId, setClueItemId] = useState<string | null>(null);
@@ -1400,8 +1402,10 @@ export const ShapeSorterGame: React.FC = () => {
   const innerBoardH = Math.max(180, stageH - boardPad * 2 - boardHeaderH - 18);
 
   const baseSpotSize = isTablet ? 144 : 98;
-  const trayAnimalSize = isTablet ? 106 : 72;
-  const traySlotSize = isTablet ? 120 : 82;
+  const isPhoneFourTray = !isTablet && activeSpots.length >= 4;
+  const phoneFourSlot = Math.min(76, Math.max(66, Math.floor((stageW - 44) / 4)));
+  const traySlotSize = isTablet ? 120 : isPhoneFourTray ? phoneFourSlot : 82;
+  const trayAnimalSize = isTablet ? 106 : isPhoneFourTray ? phoneFourSlot - 10 : 72;
 
   /** Playful habitat scenery surprise when tapping anywhere on open background */
   const handleStageBackdropTap = useCallback(
@@ -1757,6 +1761,7 @@ export const ShapeSorterGame: React.FC = () => {
     <View
       style={[
         styles.woodenDock,
+        isPhoneFourTray && styles.woodenDockPhoneFour,
         isTablet && styles.woodenDockTablet,
         isTabletLandscape && styles.woodenDockLandscape,
         isTabletLandscape && activeSpots.length <= 2 && { minHeight: 176 },
@@ -2141,6 +2146,12 @@ const styles = StyleSheet.create({
     right: 0,
     height: 12,
     backgroundColor: 'rgba(66, 36, 12, 0.2)',
+  },
+  woodenDockPhoneFour: {
+    flexWrap: 'nowrap',
+    paddingHorizontal: 8,
+    gap: 5,
+    minHeight: 92,
   },
   woodenDockTablet: {
     maxWidth: 640,

@@ -222,13 +222,15 @@ const BushCard: React.FC<BushCardProps> = ({
  * - Defaults to Medium (2 — 3x2) with labeled Easy | Med | Hard toggle.
  */
 export const AnimalPeekabooGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('animal-peekaboo')
+  );
   const [roundIdx, setRoundIdx] = useState(0);
   const [deck, setDeck] = useState<PeekCard[]>(() =>
-    createDeck(getRoundAnimals(0, 2))
+    createDeck(getRoundAnimals(0, getSavedDifficulty('animal-peekaboo')))
   );
   const [flippedUids, setFlippedUids] = useState<string[]>([]);
   const [matchedAnimals, setMatchedAnimals] = useState<ZooAnimalKind[]>([]);

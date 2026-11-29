@@ -296,14 +296,16 @@ const CravingBubble: React.FC<{
  * - Completing the picnic fills the star bar, drops +1 Star into Whit's Star Jar, and celebrates!
  */
 export const JunglePicnicGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape, width } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('jungle-picnic')
+  );
   const [guestIdx, setGuestIdx] = useState(0);
   const [ordersCompleted, setOrdersCompleted] = useState(0);
   const [order, setOrder] = useState<PicnicOrder>(() =>
-    buildNextOrder(2, PICNIC_GUESTS[0], 0)
+    buildNextOrder(getSavedDifficulty('jungle-picnic'), PICNIC_GUESTS[0], 0)
   );
   const [whitMood, setWhitMood] = useState<WhitMood>('wave');
   const [guestState, setGuestState] = useState<'idle' | 'calling' | 'celebrate'>('idle');
@@ -321,6 +323,7 @@ export const JunglePicnicGame: React.FC = () => {
   const nextOrderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const wonLockRef = useRef(false);
 
   const clearAudioTimers = useCallback(() => {
     audioTimersRef.current.forEach(clearTimeout);
@@ -380,6 +383,7 @@ export const JunglePicnicGame: React.FC = () => {
       if (guestTimerRef.current) clearTimeout(guestTimerRef.current);
       if (nextOrderTimerRef.current) clearTimeout(nextOrderTimerRef.current);
       clearAudioTimers();
+      wonLockRef.current = false;
 
       const safeGuestIdx = nextGuestIdx % PICNIC_GUESTS.length;
       const nextGuest = PICNIC_GUESTS[safeGuestIdx];
@@ -398,7 +402,7 @@ export const JunglePicnicGame: React.FC = () => {
 
   const completeMatchedFeed = useCallback(
     (target: 'whit' | 'guest', treat: PicnicTreatMeta) => {
-      if (won) return;
+      if (won || wonLockRef.current || ordersCompleted >= goalCount) return;
       soundEngine.unlock();
       soundEngine.playMunch();
       setHintActive(false);
@@ -436,6 +440,7 @@ export const JunglePicnicGame: React.FC = () => {
       setOrder(remainingOrder);
 
       if (nextCompleted >= goalCount) {
+        wonLockRef.current = true;
         if (nextOrderTimerRef.current) clearTimeout(nextOrderTimerRef.current);
         nextOrderTimerRef.current = setTimeout(() => {
           soundEngine.playWin();
@@ -485,17 +490,17 @@ export const JunglePicnicGame: React.FC = () => {
   }, []);
 
   const handleAttemptFeed = useCallback(
-    (target: 'whit' | 'guest', treat: PicnicTreatMeta) => {
-      if (won) return;
+    (target: 'whit' | 'guest', treat: PicnicTreatMeta): boolean => {
+      if (won || wonLockRef.current || ordersCompleted >= goalCount) return false;
 
       // Exact match to the targeted friend!
       if (target === 'whit' && order.whitCraving === treat.id) {
         completeMatchedFeed('whit', treat);
-        return;
+        return true;
       }
       if (target === 'guest' && order.guestCraving === treat.id) {
         completeMatchedFeed('guest', treat);
-        return;
+        return true;
       }
 
       // Extra-forgiving Easy & Med helper: if the child picked the exact craved treat
@@ -503,18 +508,19 @@ export const JunglePicnicGame: React.FC = () => {
       if (difficulty <= 2) {
         if (order.whitCraving === treat.id) {
           completeMatchedFeed('whit', treat);
-          return;
+          return true;
         }
         if (order.guestCraving === treat.id) {
           completeMatchedFeed('guest', treat);
-          return;
+          return true;
         }
       }
 
       // Gentle friendly reminder wiggle (never harsh!)
       playGentleNudge(target);
+      return false;
     },
-    [won, order.whitCraving, order.guestCraving, difficulty, completeMatchedFeed, playGentleNudge]
+    [won, ordersCompleted, goalCount, order.whitCraving, order.guestCraving, difficulty, completeMatchedFeed, playGentleNudge]
   );
 
   const handleDragMove = useCallback(
@@ -578,12 +584,10 @@ export const JunglePicnicGame: React.FC = () => {
           ));
 
       if (hitWhit) {
-        handleAttemptFeed('whit', treat);
-        return false;
+        return handleAttemptFeed('whit', treat);
       }
       if (hitGuest) {
-        handleAttemptFeed('guest', treat);
-        return false;
+        return handleAttemptFeed('guest', treat);
       }
       return false;
     },
@@ -593,7 +597,7 @@ export const JunglePicnicGame: React.FC = () => {
   // 1-tap treat feeding so young toddlers who tap instead of drag can always succeed!
   const handleTapTreat = useCallback(
     (treat: PicnicTreatMeta) => {
-      if (won) return;
+      if (won || wonLockRef.current || ordersCompleted >= goalCount) return;
       if (order.whitCraving === treat.id) {
         completeMatchedFeed('whit', treat);
       } else if (order.guestCraving === treat.id) {
@@ -603,7 +607,7 @@ export const JunglePicnicGame: React.FC = () => {
         playGentleNudge(hungryTarget);
       }
     },
-    [won, order.whitCraving, order.guestCraving, completeMatchedFeed, playGentleNudge]
+    [won, ordersCompleted, goalCount, order.whitCraving, order.guestCraving, completeMatchedFeed, playGentleNudge]
   );
 
   const handleSelectGuest = (idx: number) => {
@@ -849,6 +853,10 @@ export const JunglePicnicGame: React.FC = () => {
           <View
             style={[
               styles.treatsGrid,
+              !isTablet &&
+                visibleTreats.length === 4 && {
+                  maxWidth: width >= 360 ? 324 : 180,
+                },
               isTablet && !isTabletLandscape && { maxWidth: 580 },
               isTabletLandscape && styles.treatsGridLandscape,
             ]}

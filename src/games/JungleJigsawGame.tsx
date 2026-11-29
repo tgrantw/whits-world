@@ -163,19 +163,21 @@ const PulsingTileShimmer: React.FC<{ active: boolean }> = ({ active }) => {
  * magnetic golden drag shimmer, soft watercolor wooden dock, and per-animal voice celebrations.
  */
 export const JungleJigsawGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('jungle-jigsaw')
+  );
   const [animalIdx, setAnimalIdx] = useState(0);
   const [solvedAnimals, setSolvedAnimals] = useState<ZooAnimalKind[]>([]);
   const [placed, setPlaced] = useState<number[]>(() =>
-    getGridConfig(2).prePlaced
+    getGridConfig(getSavedDifficulty('jungle-jigsaw')).prePlaced
   );
   const [burstMap, setBurstMap] = useState<Record<number, number>>({});
   const [boardBurstKey, setBoardBurstKey] = useState<number | null>(null);
   const [trayOrder, setTrayOrder] = useState<number[]>(() =>
-    shuffleIndices(getGridConfig(2).piecesToPlace)
+    shuffleIndices(getGridConfig(getSavedDifficulty('jungle-jigsaw')).piecesToPlace)
   );
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const [draggingTile, setDraggingTile] = useState<number | null>(null);
@@ -184,6 +186,13 @@ export const JungleJigsawGame: React.FC = () => {
   const [won, setWon] = useState(false);
 
   const slotRefs = useRef<Record<number, MeasurableNode>>({});
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    };
+  }, []);
 
   const config = getGridConfig(difficulty);
   const animal = JIGSAW_ANIMALS[animalIdx % JIGSAW_ANIMALS.length];
@@ -221,6 +230,7 @@ export const JungleJigsawGame: React.FC = () => {
 
   const loadAnimal = useCallback(
     (idx: number, nextDiff: Difficulty = difficulty) => {
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
       const cfg = getGridConfig(nextDiff);
       setAnimalIdx(idx);
       setPlaced(cfg.prePlaced);
@@ -334,7 +344,8 @@ export const JungleJigsawGame: React.FC = () => {
       } else if (selectedTile !== null) {
         soundEngine.playGentleBounce();
         setHintTile(selectedTile);
-        setTimeout(() => {
+        if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = setTimeout(() => {
           setHintTile((prev) => (prev === selectedTile ? null : prev));
         }, 900);
       }
@@ -342,13 +353,23 @@ export const JungleJigsawGame: React.FC = () => {
     [allComplete, animal, placed, selectedTile, snapTile]
   );
 
-  const handlePieceTap = useCallback((tileIdx: number) => {
-    setSelectedTile((prev) => (prev === tileIdx ? null : tileIdx));
-    setHintTile(tileIdx);
-    setTimeout(() => {
-      setHintTile((prev) => (prev === tileIdx ? null : prev));
-    }, 1100);
-  }, []);
+  const handlePieceTap = useCallback(
+    (tileIdx: number) => {
+      if (selectedTile === tileIdx) {
+        setSelectedTile(null);
+        setHintTile(null);
+        if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+        return;
+      }
+      setSelectedTile(tileIdx);
+      setHintTile(tileIdx);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = setTimeout(() => {
+        setHintTile((prev) => (prev === tileIdx ? null : prev));
+      }, 1100);
+    },
+    [selectedTile]
+  );
 
   const pickerThumbSize = isTablet ? 46 : 38;
   const pickerTabSize = isTablet ? 54 : 44;

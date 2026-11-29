@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -26,7 +26,7 @@ import { useApp } from '../context/AppContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { soundEngine } from '../services/sound';
 import { COLORS, Difficulty, getAnimalDisplayName } from '../theme';
-import { makeInstantTapProps } from '../utils/webTouch';
+import { makeInstantTapProps, markWebTouchHandled } from '../utils/webTouch';
 
 interface BandBar {
   index: number;
@@ -40,12 +40,16 @@ interface BandBar {
 
 const BAND_BARS: BandBar[] = [
   { index: 0, animal: 'frog', noteLabel: 'C', freq: 523.25, color: '#E86C62', darkColor: '#AC3F38', heightPct: 100 }, // C5
-  { index: 1, animal: 'toucan', noteLabel: 'D', freq: 587.33, color: '#EF964C', darkColor: '#B56322', heightPct: 94 }, // D5
-  { index: 2, animal: 'monkey', noteLabel: 'E', freq: 659.25, color: '#F5CF54', darkColor: '#B58918', heightPct: 88 }, // E5
-  { index: 3, animal: 'lion', noteLabel: 'G', freq: 783.99, color: '#5CB86E', darkColor: '#2E7E40', heightPct: 82 }, // G5
-  { index: 4, animal: 'elephant', noteLabel: 'A', freq: 880.0, color: '#56B2E2', darkColor: '#2575A3', heightPct: 76 }, // A5
-  { index: 5, animal: 'giraffe', noteLabel: 'C', freq: 1046.5, color: '#9E7FD8', darkColor: '#66499E', heightPct: 70 }, // C6
+  { index: 1, animal: 'toucan', noteLabel: 'D', freq: 587.33, color: '#EF964C', darkColor: '#B56322', heightPct: 95 }, // D5
+  { index: 2, animal: 'monkey', noteLabel: 'E', freq: 659.25, color: '#F5CF54', darkColor: '#B58918', heightPct: 90 }, // E5
+  { index: 3, animal: 'panda', noteLabel: 'F', freq: 698.46, color: '#7CC654', darkColor: '#48882A', heightPct: 85 }, // F5
+  { index: 4, animal: 'lion', noteLabel: 'G', freq: 783.99, color: '#4AB88D', darkColor: '#247D5B', heightPct: 80 }, // G5
+  { index: 5, animal: 'elephant', noteLabel: 'A', freq: 880.0, color: '#56B2E2', darkColor: '#2575A3', heightPct: 75 }, // A5
+  { index: 6, animal: 'giraffe', noteLabel: 'C', freq: 1046.5, color: '#9E7FD8', darkColor: '#66499E', heightPct: 70 }, // C6
 ];
+
+const XYLO_DECK_ID = 'zoo-xylo-bars-deck';
+const XYLO_BAR_PREFIX = 'zoo-xylo-bar-';
 
 type SongId = 'twinkle' | 'rowboat' | 'lamb' | 'free';
 
@@ -64,9 +68,9 @@ const SONGBOOK: SongSpec[] = [
     icon: 'star',
     badgeColor: '#F6CF58',
     notesByDiff: {
-      1: [0, 0, 3, 3, 4],
-      2: [0, 0, 3, 3, 4, 4, 3],
-      3: [0, 0, 3, 3, 4, 4, 3, 2, 2, 1, 1, 0],
+      1: [0, 0, 4, 4, 5],
+      2: [0, 0, 4, 4, 5, 5, 4],
+      3: [0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0],
     },
   },
   {
@@ -76,7 +80,7 @@ const SONGBOOK: SongSpec[] = [
     notesByDiff: {
       1: [0, 0, 0, 1, 2],
       2: [0, 0, 0, 1, 2, 2, 1, 2],
-      3: [0, 0, 0, 1, 2, 2, 1, 2, 3, 5],
+      3: [0, 0, 0, 1, 2, 2, 1, 2, 3, 4],
     },
   },
   {
@@ -86,7 +90,7 @@ const SONGBOOK: SongSpec[] = [
     notesByDiff: {
       1: [2, 1, 0, 1, 2],
       2: [2, 1, 0, 1, 2, 2, 2],
-      3: [2, 1, 0, 1, 2, 2, 2, 1, 1, 2],
+      3: [2, 1, 0, 1, 2, 2, 2, 1, 1, 1, 2, 4, 4],
     },
   },
   {
@@ -208,7 +212,7 @@ const XylophoneBarButton: React.FC<XylophoneBarButtonProps> = ({
 
   const barH = Math.round((bar.heightPct / 100) * maxBarHeight);
   const animalTap = makeInstantTapProps(() => onTapAnimal(bar));
-  const barTap = makeInstantTapProps(() => onTapBar(bar));
+  const barNativeTap = Platform.OS === 'web' ? undefined : () => onTapBar(bar);
 
   return (
     <View style={styles.barColumn}>
@@ -243,7 +247,8 @@ const XylophoneBarButton: React.FC<XylophoneBarButtonProps> = ({
       </Pressable>
 
       <Pressable
-        onPress={barTap.onPress}
+        nativeID={`${XYLO_BAR_PREFIX}${bar.index}`}
+        onPress={barNativeTap ?? (() => onTapBar(bar))}
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel={`Play ${bar.animal} xylophone note`}
@@ -258,9 +263,17 @@ const XylophoneBarButton: React.FC<XylophoneBarButtonProps> = ({
           },
           (isDemoLit || isPressedPop) && styles.xyloBarLit,
           isTargetNext && styles.xyloBarTarget,
-          barTap.webStyle,
+          Platform.OS === 'web'
+            ? ({
+                cursor: 'pointer',
+                touchAction: 'none',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+                WebkitTapHighlightColor: 'transparent',
+              } as unknown as object)
+            : null,
         ]}
-        {...barTap.webProps}
       >
         <View style={styles.woodPin} pointerEvents="none" />
 
@@ -269,7 +282,7 @@ const XylophoneBarButton: React.FC<XylophoneBarButtonProps> = ({
             style={{ transform: [{ scale: starPulse }] }}
             pointerEvents="none"
           >
-            <StarIcon size={barWidth >= 82 ? 34 : 26} color="#FFFDF5" />
+            <StarIcon size={barWidth >= 82 ? 34 : 24} color="#FFFDF5" />
           </Animated.View>
         ) : (
           <Text
@@ -293,14 +306,17 @@ const XylophoneBarButton: React.FC<XylophoneBarButtonProps> = ({
  * Zoo Xylophone (Paid Tier):
  * - 3 Beloved Follow-the-Light Nursery Melodies (Twinkle Twinkle, Row Your Boat, Little Lamb)
  *   plus open-ended Free Jam creative mode!
+ * - Smooth drag-to-strum glissando across all 7 rainbow diatonic bars (C–D–E–F–G–A–C)
  * - Tappable living animal musicians perched on every bar (custom animal voices + chord + sticker!)
  * - Warm resonant marimba notes with zero fail states.
  */
 export const JungleMusicGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape, width } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('jungle-music')
+  );
   const [songId, setSongId] = useState<SongId>('twinkle');
   const [stepIdx, setStepIdx] = useState(0);
   const [demoLitBar, setDemoLitBar] = useState<number | null>(null);
@@ -318,14 +334,10 @@ export const JungleMusicGame: React.FC = () => {
     SONGBOOK.find((s) => s.id === songId) ?? SONGBOOK[0];
   const currentSong = currentSongSpec.notesByDiff[difficulty];
 
-  // Show all 6 rainbow bars in Free Jam, Hard, or when a song uses bar 5
+  // Show all 7 rainbow bars in Free Jam, Hard, or when a song uses bar 6; 6 bars (C..A) on Easy/Med
   const maxSongBar = currentSong.reduce((m, idx) => Math.max(m, idx), 0);
   const barCount =
-    isFreeJam || difficulty === 3 || maxSongBar >= 5
-      ? 6
-      : difficulty === 1
-      ? 5
-      : 5;
+    isFreeJam || difficulty === 3 || maxSongBar >= 6 ? 7 : 6;
   const activeBars = BAND_BARS.slice(0, barCount);
   const expectedBar =
     !isFreeJam && stepIdx < currentSong.length ? currentSong[stepIdx] : null;
@@ -468,6 +480,145 @@ export const JungleMusicGame: React.FC = () => {
     ]
   );
 
+  const handleBarTapRef = useRef(handleBarTap);
+  handleBarTapRef.current = handleBarTap;
+  const lastDirectBarInputRef = useRef(0);
+
+  const handleBarPressFallback = useCallback(
+    (bar: BandBar) => {
+      if (Platform.OS === 'web' && Date.now() - lastDirectBarInputRef.current < 450) {
+        return;
+      }
+      handleBarTap(bar);
+    },
+    [handleBarTap]
+  );
+
+  // Smooth multi-touch & mouse drag-to-strum glissando across all rainbow xylophone bars
+  useEffect(() => {
+    if (
+      Platform.OS !== 'web' ||
+      typeof document === 'undefined' ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
+    const deckEl = document.getElementById(XYLO_DECK_ID);
+    if (!deckEl) return;
+
+    const activePointers = new Map<string, number | null>();
+    const lastBarMoveAt = new Map<number, number>();
+    let lastTouchAt = 0;
+
+    const hitBarIndex = (x: number, y: number): number | null => {
+      if (typeof document.elementFromPoint !== 'function') return null;
+      const el = document.elementFromPoint(x, y);
+      if (!el || typeof el.closest !== 'function') return null;
+      const barEl = el.closest(`[id^="${XYLO_BAR_PREFIX}"]`);
+      if (!barEl || !barEl.id) return null;
+      const idx = parseInt(barEl.id.slice(XYLO_BAR_PREFIX.length), 10);
+      return Number.isFinite(idx) ? idx : null;
+    };
+
+    const fireBar = (barIdx: number, isMove: boolean) => {
+      const bar = BAND_BARS[barIdx];
+      if (!bar) return;
+      const now = Date.now();
+      if (isMove) {
+        const prevAt = lastBarMoveAt.get(barIdx) ?? 0;
+        if (now - prevAt < 65) return;
+      }
+      lastBarMoveAt.set(barIdx, now);
+      lastDirectBarInputRef.current = now;
+      handleBarTapRef.current(bar);
+    };
+
+    const startPtr = (key: string, x: number, y: number, isTouch: boolean) => {
+      const idx = hitBarIndex(x, y);
+      if (idx === null) return false;
+      if (isTouch) {
+        lastTouchAt = Date.now();
+        markWebTouchHandled();
+      }
+      activePointers.set(key, idx);
+      fireBar(idx, false);
+      return true;
+    };
+
+    const movePtr = (key: string, x: number, y: number) => {
+      if (!activePointers.has(key)) return;
+      const prevIdx = activePointers.get(key) ?? null;
+      const nextIdx = hitBarIndex(x, y);
+      if (nextIdx !== prevIdx) {
+        activePointers.set(key, nextIdx);
+        if (nextIdx !== null) {
+          fireBar(nextIdx, true);
+        }
+      }
+    };
+
+    const onTouchStart = (ev: TouchEvent) => {
+      let hitAny = false;
+      for (let i = 0; i < ev.changedTouches.length; i++) {
+        const t = ev.changedTouches[i];
+        if (startPtr(`t-${t.identifier}`, t.clientX, t.clientY, true)) {
+          hitAny = true;
+        }
+      }
+      if (hitAny && ev.cancelable) ev.preventDefault();
+    };
+    const onTouchMove = (ev: TouchEvent) => {
+      if (activePointers.size === 0) return;
+      if (ev.cancelable) ev.preventDefault();
+      for (let i = 0; i < ev.changedTouches.length; i++) {
+        const t = ev.changedTouches[i];
+        movePtr(`t-${t.identifier}`, t.clientX, t.clientY);
+      }
+    };
+    const onTouchEnd = (ev: TouchEvent) => {
+      for (let i = 0; i < ev.changedTouches.length; i++) {
+        activePointers.delete(`t-${ev.changedTouches[i].identifier}`);
+      }
+    };
+    const onPointerDown = (ev: PointerEvent) => {
+      if (ev.pointerType === 'touch') return;
+      if (Date.now() - lastTouchAt < 550) return;
+      if (ev.button !== 0) return;
+      if (startPtr(`p-${ev.pointerId}`, ev.clientX, ev.clientY, false)) {
+        ev.preventDefault?.();
+      }
+    };
+    const onPointerMove = (ev: PointerEvent) => {
+      if (ev.pointerType === 'touch') return;
+      if (!activePointers.has(`p-${ev.pointerId}`)) return;
+      ev.preventDefault?.();
+      movePtr(`p-${ev.pointerId}`, ev.clientX, ev.clientY);
+    };
+    const onPointerUp = (ev: PointerEvent) => {
+      activePointers.delete(`p-${ev.pointerId}`);
+    };
+
+    deckEl.addEventListener('touchstart', onTouchStart, { passive: false });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('touchcancel', onTouchEnd);
+    deckEl.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
+    return () => {
+      deckEl.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+      deckEl.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, []);
+
   const handleNextSong = () => {
     const melodySongs: SongId[] = ['twinkle', 'rowboat', 'lamb'];
     const cur = melodySongs.indexOf(songId);
@@ -476,16 +627,16 @@ export const JungleMusicGame: React.FC = () => {
   };
 
   const stageW = isTabletLandscape
-    ? Math.min(920, width - 80)
+    ? Math.min(940, width - 64)
     : isTablet
-    ? Math.min(720, width - 60)
-    : Math.min(440, width - 20);
-  const gap = isTablet ? (barCount === 6 ? 12 : 16) : barCount === 6 ? 6 : 8;
+    ? Math.min(736, width - 48)
+    : Math.min(440, width - 16);
+  const gap = isTablet ? (barCount >= 7 ? 10 : 12) : barCount >= 7 ? 5 : 6;
   const barWidth = Math.floor(
-    (stageW - (isTablet ? 44 : 24) - gap * (barCount - 1)) / barCount
+    (stageW - (isTablet ? 36 : 16) - gap * (barCount - 1)) / barCount
   );
   const maxBarHeight = isTabletLandscape ? 236 : isTablet ? 250 : 186;
-  const animalSize = Math.min(isTablet ? 92 : 62, barWidth + 8);
+  const animalSize = Math.min(isTablet ? 88 : 56, barWidth + 6);
 
   return (
     <View style={styles.container}>
@@ -497,8 +648,8 @@ export const JungleMusicGame: React.FC = () => {
       />
 
       <View style={styles.playArea}>
-        {/* Songbook Pill Bar + Replay Melody Button */}
-        <View style={styles.songbookRow}>
+        {/* Songbook Pill Bar + Replay Melody Button (all 4 songs cleanly visible on phone & tablet!) */}
+        <View style={[styles.songbookRow, !isTablet && styles.songbookRowPhone]}>
           {!isFreeJam && (
             <TactileButton
               onPress={() => {
@@ -506,29 +657,25 @@ export const JungleMusicGame: React.FC = () => {
                 playSongDemo(currentSong, difficulty);
               }}
               accessibilityLabel="Listen to melody again"
-              style={{ width: isTablet ? 64 : 52 }}
+              style={{ width: isTablet ? 64 : 46 }}
             >
               <View
                 style={[
                   styles.replayBtn,
                   {
-                    width: isTablet ? 64 : 52,
-                    height: isTablet ? 48 : 42,
-                    borderRadius: 18,
+                    width: isTablet ? 64 : 46,
+                    height: isTablet ? 48 : 38,
+                    borderRadius: 16,
                   },
                   isPlayingDemo && styles.replayBtnPlaying,
                 ]}
               >
-                <MusicNoteIcon size={isTablet ? 28 : 22} />
+                <MusicNoteIcon size={isTablet ? 28 : 20} />
               </View>
             </TactileButton>
           )}
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.songPillsScroll}
-          >
+          <View style={[styles.songPillsWrap, isTablet && styles.songPillsWrapTablet]}>
             {SONGBOOK.map((song) => {
               const active = song.id === songId;
               return (
@@ -554,20 +701,21 @@ export const JungleMusicGame: React.FC = () => {
                     style={[
                       styles.songPill,
                       isTablet && styles.songPillTablet,
-                      { flexDirection: 'row', alignItems: 'center', gap: 5 },
+                      { flexDirection: 'row', alignItems: 'center', gap: 4 },
                       active && {
                         backgroundColor: song.badgeColor,
                         borderColor: COLORS.woodDark,
                       },
                     ]}
                   >
-                    {song.icon && <StoryIcon name={song.icon} size={isTablet ? 16 : 14} />}
+                    {song.icon && <StoryIcon name={song.icon} size={isTablet ? 16 : 13} />}
                     <Text
                       style={[
                         styles.songPillText,
                         isTablet && styles.songPillTextTablet,
                         active && styles.songPillTextActive,
                       ]}
+                      numberOfLines={1}
                     >
                       {song.title}
                     </Text>
@@ -575,11 +723,20 @@ export const JungleMusicGame: React.FC = () => {
                 </TactileButton>
               );
             })}
-          </ScrollView>
+          </View>
         </View>
 
         {/* Open-Air Carved Wooden Xylophone sitting right in the jungle clearing */}
-        <View style={[styles.xyloOpen, { width: stageW }]}>
+        <View
+          nativeID={XYLO_DECK_ID}
+          style={[
+            styles.xyloOpen,
+            { width: stageW },
+            Platform.OS === 'web'
+              ? ({ touchAction: 'none', userSelect: 'none' } as unknown as object)
+              : null,
+          ]}
+        >
           <View style={[styles.rail, styles.railTop]} />
           <View style={[styles.rail, styles.railBottom]} />
 
@@ -595,7 +752,7 @@ export const JungleMusicGame: React.FC = () => {
                 isTargetNext={!isFreeJam && !isPlayingDemo && expectedBar === bar.index}
                 pressedTick={pressedBar?.index === bar.index ? pressedBar.tick : null}
                 musicianBurstTick={musicianBursts[bar.index] ?? null}
-                onTapBar={handleBarTap}
+                onTapBar={handleBarPressFallback}
                 onTapAnimal={handleTapAnimal}
               />
             ))}
@@ -621,7 +778,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 18,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingBottom: 22,
   },
   songbookRow: {
@@ -630,7 +787,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     maxWidth: '96%',
-    backgroundColor: 'rgba(255, 249, 236, 0.84)',
+    backgroundColor: 'rgba(255, 249, 236, 0.86)',
     borderRadius: 28,
     borderWidth: 2,
     borderColor: 'rgba(138, 92, 48, 0.28)',
@@ -643,11 +800,26 @@ const styles = StyleSheet.create({
     elevation: 4,
     zIndex: 20,
   },
-  songPillsScroll: {
+  songbookRowPhone: {
+    borderRadius: 24,
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    width: '96%',
+    maxWidth: 400,
+  },
+  songPillsWrap: {
+    flex: 1,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 2,
+    justifyContent: 'center',
+    gap: 6,
+  },
+  songPillsWrapTablet: {
+    flex: 0,
+    flexWrap: 'nowrap',
+    gap: 8,
   },
   songPill: {
     backgroundColor: 'rgba(246, 235, 212, 0.9)',
@@ -655,8 +827,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'rgba(138, 92, 48, 0.26)',
     borderBottomWidth: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -666,7 +838,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   songPillText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.inkMuted,
   },

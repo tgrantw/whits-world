@@ -465,12 +465,14 @@ function drawMushroomBumper(
  *   slingshot, and direct dribble controls at a calm, joyful toddler pace.
  */
 export const BallPassGame: React.FC = () => {
-  const { addStar, collectSticker, goHome, bedtimeReached } = useApp();
+  const { addStar, collectSticker, goHome, bedtimeReached, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape, width, height } = useResponsive();
   const bedtimeRef = useRef(bedtimeReached);
   bedtimeRef.current = bedtimeReached;
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('ball-pass')
+  );
   const [roundSeed, setRoundSeed] = useState(0);
   const [goalsScored, setGoalsScored] = useState(0);
   const [targetGoalIdx, setTargetGoalIdx] = useState(1);

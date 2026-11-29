@@ -13,6 +13,7 @@ import { STORYBOOK_ASSETS } from '../assets/assetMap';
 import { useOptionalApp } from '../context/AppContext';
 import { soundEngine } from '../services/sound';
 import { makeInstantTapProps } from '../utils/webTouch';
+import { TactileButton } from './TactileButton';
 import {
   WhitAccessoryId,
   WhitAccessoryOverlay,
@@ -34,6 +35,8 @@ export interface WhitMascotProps {
   showShadow?: boolean;
   /** Skip the brief crouch beat when leaping directly into cheer from a run/trot */
   skipIntroCrouch?: boolean;
+  /** Allow vertical ScrollView drags starting on Whit without hijacking scroll */
+  allowScroll?: boolean;
 }
 
 const WHIT_FRAME_SOURCES: Record<WhitPoseKey, ReturnType<typeof require>> = {
@@ -183,6 +186,7 @@ export const WhitMascot: React.FC<WhitMascotProps> = ({
   cycleAccessoryOnTap = false,
   showShadow = true,
   skipIntroCrouch = false,
+  allowScroll = false,
 }) => {
   const app = useOptionalApp();
   const resolvedAccessory: WhitAccessoryId =
@@ -813,21 +817,16 @@ export const WhitMascot: React.FC<WhitMascotProps> = ({
   });
 
   const starSz = Math.max(18, Math.round(size * 0.16));
-  const tap = makeInstantTapProps(interactive ? handlePress : undefined, !interactive);
+  const tap = makeInstantTapProps(
+    interactive && !allowScroll ? handlePress : undefined,
+    !interactive || allowScroll
+  );
 
-  return (
-    <Pressable
-      onPress={tap.onPress}
-      disabled={!interactive}
-      accessibilityRole={interactive ? 'button' : 'image'}
-      accessibilityLabel="Whit the Gorilla"
-      style={[styles.pressWrap, tap.webStyle]}
-      {...tap.webProps}
+  const stageNode = (
+    <View
+      pointerEvents="none"
+      style={[styles.stage, { width: size, height: size }]}
     >
-      <View
-        pointerEvents="none"
-        style={[styles.stage, { width: size, height: size }]}
-      >
         {/* Soft grounded elliptical shadow beneath Whit's feet */}
         {showShadow && (
           <Animated.View
@@ -933,6 +932,31 @@ export const WhitMascot: React.FC<WhitMascotProps> = ({
           />
         </Animated.View>
       </View>
+  );
+
+  if (interactive && allowScroll) {
+    return (
+      <TactileButton
+        onPress={handlePress}
+        accessibilityLabel="Whit the Gorilla"
+        bounceScale={0.97}
+        style={styles.pressWrap}
+      >
+        {stageNode}
+      </TactileButton>
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={tap.onPress}
+      disabled={!interactive}
+      accessibilityRole={interactive ? 'button' : 'image'}
+      accessibilityLabel="Whit the Gorilla"
+      style={[styles.pressWrap, tap.webStyle]}
+      {...tap.webProps}
+    >
+      {stageNode}
     </Pressable>
   );
 };

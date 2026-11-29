@@ -290,12 +290,16 @@ const NumberChoiceTile: React.FC<{
  * - Instant 0ms tablet touch + warm spoken encouragement
  */
 export const CountingZooGame: React.FC = () => {
-  const { addStar, collectSticker, goHome } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
-  const [difficulty, setDifficulty] = useState<Difficulty>(1);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    getSavedDifficulty('number-count')
+  );
   const [score, setScore] = useState(0);
-  const [round, setRound] = useState<CountRound>(() => buildCountRound(1));
+  const [round, setRound] = useState<CountRound>(() =>
+    buildCountRound(getSavedDifficulty('number-count'))
+  );
   const [countedOrder, setCountedOrder] = useState<number[]>([]);
   const [misses, setMisses] = useState(0);
   const [wiggleMap, setWiggleMap] = useState<Record<number, number>>({});

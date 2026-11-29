@@ -793,19 +793,13 @@ export const LetterSafariGame: React.FC = () => {
             {ALPHABET.map((item, idx) => {
               const active = boardSelected.letter === item.letter;
               const sz = isTabletLandscape ? 76 : isTablet ? 74 : 58;
-              const tap = makeInstantTapProps(() => handleBoardTap(item, idx));
               return (
-                <Pressable
+                <TactileButton
                   key={item.letter}
-                  onPress={tap.onPress}
-                  hitSlop={6}
-                  accessibilityRole="button"
+                  onPress={() => handleBoardTap(item, idx)}
                   accessibilityLabel={`Letter ${item.letter} for ${item.word}`}
-                  style={[tap.webStyle]}
-                  {...tap.webProps}
                 >
                   <View
-                    pointerEvents="none"
                     style={[
                       styles.abcKey,
                       {
@@ -827,7 +821,7 @@ export const LetterSafariGame: React.FC = () => {
                       {item.letter}
                     </Text>
                   </View>
-                </Pressable>
+                </TactileButton>
               );
             })}
           </ScrollView>
