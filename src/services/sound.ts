@@ -325,6 +325,31 @@ class SoundEngine {
     this.playTone(1046.5, 0.08, 0.18, 0.06, 'sine'); // C6 shimmer
   }
 
+  /** Warm hollow birch woodblock tap when picking up a wooden puzzle piece */
+  public playWoodTap(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this.playTone(340, 0, 0.045, 0.14, 'triangle', 220);
+    this.playFilteredNoise(ctx, now, 0.025, 0.09, 'bandpass', 1100, 2.2);
+  }
+
+  /** Satisfying Montessori wooden "clack-thunk" + cheerful sparkle chime when a wooden piece seats into the board */
+  public playWoodSnap(): void {
+    const ctx = this.getContext();
+    if (ctx) {
+      const now = ctx.currentTime;
+      // Crisp hardwood clack transient + hollow wooden board body thump
+      this.playFilteredNoise(ctx, now, 0.032, 0.18, 'bandpass', 1450, 2.0);
+      this.playTone(235, 0, 0.065, 0.22, 'triangle', 130);
+      this.playTone(470, 0.008, 0.04, 0.11, 'sine', 340);
+    }
+    // Warm rising chime right after the wood clack
+    this.playTone(523.25, 0.055, 0.14, 0.14, 'triangle'); // C5
+    this.playTone(659.25, 0.125, 0.22, 0.16, 'sine'); // E5
+    this.playTone(1046.5, 0.13, 0.18, 0.055, 'sine'); // C6 shimmer
+  }
+
   /** Bright triad sparkle when matching a pair */
   public playMatch(): void {
     this.playTone(523.25, 0, 0.14, 0.15, 'triangle'); // C5

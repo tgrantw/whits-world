@@ -10,6 +10,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import Svg, {
+  Defs,
+  Ellipse,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { STORYBOOK_ASSETS } from '../assets/assetMap';
 import {
   AnimatedZooAnimal,
@@ -742,62 +750,192 @@ const AnimalNamePill: React.FC<{ label: string }> = React.memo(({ label }) => {
   );
 });
 
-/** Soft arrival banner briefly introducing each zoo habitat */
-const ExhibitTitleBanner: React.FC<{ title: string; animal: ExhibitAnimalKind }> = React.memo(
-  ({ title, animal }) => {
-    const anim = useRef(new Animated.Value(0)).current;
-    const fade = useRef(new Animated.Value(1)).current;
+/** Natural hand-painted birch wood grain surface for the Montessori puzzle board */
+const WoodenBoardGrainSvg: React.FC = React.memo(() => (
+  <Svg
+    width="100%"
+    height="100%"
+    viewBox="0 0 600 400"
+    preserveAspectRatio="none"
+    style={StyleSheet.absoluteFill}
+    pointerEvents="none"
+  >
+    <Defs>
+      <LinearGradient id="birchFaceGrad" x1="0" y1="0" x2="0.15" y2="1">
+        <Stop offset="0" stopColor="#F6E0B1" />
+        <Stop offset="0.52" stopColor="#ECCD94" />
+        <Stop offset="1" stopColor="#DFB674" />
+      </LinearGradient>
+      <LinearGradient id="birchSheen" x1="0" y1="0" x2="0" y2="1">
+        <Stop offset="0" stopColor="#FFF9E6" stopOpacity="0.42" />
+        <Stop offset="0.22" stopColor="#FFF9E6" stopOpacity="0" />
+      </LinearGradient>
+    </Defs>
+    <Rect x="0" y="0" width="600" height="400" fill="url(#birchFaceGrad)" />
+    {/* Organic flowing birch wood-grain fibers */}
+    <Path
+      d="M 0 38 Q 160 22 320 42 T 600 34"
+      stroke="#C6904D"
+      strokeWidth="2.4"
+      fill="none"
+      opacity="0.28"
+    />
+    <Path
+      d="M 0 82 Q 190 98 370 76 T 600 88"
+      stroke="#B87E3D"
+      strokeWidth="2"
+      fill="none"
+      opacity="0.24"
+    />
+    <Path
+      d="M 0 132 Q 140 116 310 138 T 600 128"
+      stroke="#C6904D"
+      strokeWidth="2.6"
+      fill="none"
+      opacity="0.26"
+    />
+    <Path
+      d="M 0 184 Q 210 202 395 178 T 600 192"
+      stroke="#B87E3D"
+      strokeWidth="1.9"
+      fill="none"
+      opacity="0.24"
+    />
+    <Path
+      d="M 0 236 Q 170 220 340 242 T 600 230"
+      stroke="#C6904D"
+      strokeWidth="2.5"
+      fill="none"
+      opacity="0.28"
+    />
+    <Path
+      d="M 0 288 Q 200 306 410 282 T 600 296"
+      stroke="#B87E3D"
+      strokeWidth="2"
+      fill="none"
+      opacity="0.25"
+    />
+    <Path
+      d="M 0 344 Q 150 328 330 350 T 600 340"
+      stroke="#C6904D"
+      strokeWidth="2.4"
+      fill="none"
+      opacity="0.28"
+    />
+    {/* Soft natural wood grain knots */}
+    <Ellipse
+      cx="118"
+      cy="106"
+      rx="26"
+      ry="7"
+      fill="none"
+      stroke="#B67C3A"
+      strokeWidth="1.8"
+      opacity="0.22"
+    />
+    <Ellipse
+      cx="492"
+      cy="264"
+      rx="30"
+      ry="8"
+      fill="none"
+      stroke="#B67C3A"
+      strokeWidth="1.8"
+      opacity="0.22"
+    />
+    <Rect x="0" y="0" width="600" height="400" fill="url(#birchSheen)" />
+  </Svg>
+));
 
-    useEffect(() => {
-      Animated.sequence([
-        Animated.spring(anim, {
-          toValue: 1,
-          friction: 6,
-          tension: 160,
-          useNativeDriver: true,
-        }),
-        Animated.delay(1350),
-        Animated.timing(fade, {
-          toValue: 0,
-          duration: 360,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, [anim, fade]);
+/** Recessed warm honey-maple wood grain trough for the wooden puzzle piece tray */
+const WoodenTrayGrainSvg: React.FC = React.memo(() => (
+  <Svg
+    width="100%"
+    height="100%"
+    viewBox="0 0 400 240"
+    preserveAspectRatio="none"
+    style={StyleSheet.absoluteFill}
+    pointerEvents="none"
+  >
+    <Defs>
+      <LinearGradient id="trayWoodGrad" x1="0" y1="0" x2="0" y2="1">
+        <Stop offset="0" stopColor="#BA8041" />
+        <Stop offset="0.16" stopColor="#CC9352" />
+        <Stop offset="1" stopColor="#D7A161" />
+      </LinearGradient>
+    </Defs>
+    <Rect x="0" y="0" width="400" height="240" fill="url(#trayWoodGrad)" />
+    <Path
+      d="M 0 44 Q 120 32 240 48 T 400 40"
+      stroke="#8D5624"
+      strokeWidth="2"
+      fill="none"
+      opacity="0.26"
+    />
+    <Path
+      d="M 0 104 Q 150 118 280 98 T 400 108"
+      stroke="#8D5624"
+      strokeWidth="1.8"
+      fill="none"
+      opacity="0.24"
+    />
+    <Path
+      d="M 0 164 Q 130 150 260 170 T 400 160"
+      stroke="#8D5624"
+      strokeWidth="2"
+      fill="none"
+      opacity="0.26"
+    />
+    <Path
+      d="M 0 212 Q 160 222 300 206 T 400 216"
+      stroke="#8D5624"
+      strokeWidth="1.8"
+      fill="none"
+      opacity="0.22"
+    />
+  </Svg>
+));
 
-    return (
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.arrivalBanner,
-          {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            opacity: fade,
-            transform: [
-              {
-                translateY: anim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-14, 0],
-                }),
-              },
-              {
-                scale: anim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.88, 1],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        <ZooExhibitAnimalSvg animal={animal} size={24} />
-        <Text style={styles.arrivalBannerText}>{title}</Text>
-      </Animated.View>
-    );
+/** Balanced Montessori wooden puzzle board slot positions (guarantees generous solid wood margins!) */
+function getWoodenBoardSlotPos(
+  count: number,
+  idx: number,
+  innerW: number,
+  innerH: number,
+  loopVariant: number
+): { xPct: number; yPct: number } {
+  const isWide = innerW / Math.max(1, innerH) >= 1.5;
+  let coords: { xPct: number; yPct: number }[];
+
+  if (count <= 2) {
+    coords = [
+      { xPct: 29, yPct: 52 },
+      { xPct: 71, yPct: 52 },
+    ];
+  } else if (count === 3) {
+    coords = isWide
+      ? [
+          { xPct: 20, yPct: 50 },
+          { xPct: 50, yPct: 53 },
+          { xPct: 80, yPct: 50 },
+        ]
+      : [
+          { xPct: 27, yPct: 31 },
+          { xPct: 73, yPct: 31 },
+          { xPct: 50, yPct: 71 },
+        ];
+  } else {
+    coords = [
+      { xPct: 27, yPct: 30 },
+      { xPct: 73, yPct: 31 },
+      { xPct: 28, yPct: 71 },
+      { xPct: 72, yPct: 70 },
+    ];
   }
-);
+
+  const base = coords[idx % coords.length];
+  return loopVariant % 2 === 1 ? { xPct: 100 - base.xPct, yPct: base.yPct } : base;
+}
 
 /** Soft golden shimmer + magnetic ring around silhouettes when dragging, hinting, or hovering */
 const PulsingSilhouetteHalo: React.FC<{
@@ -891,7 +1029,7 @@ const PulsingSilhouetteHalo: React.FC<{
   );
 };
 
-/** Placed living exhibit animal: celebrates on snap & victory party, plus playful habitat tap reactions! */
+/** Placed living wooden puzzle animal: seats flush in its carved cavity and dances on snap/tap! */
 const LivingExhibitAnimal: React.FC<{
   animal: ExhibitAnimalKind;
   size: number;
@@ -943,12 +1081,13 @@ const LivingExhibitAnimal: React.FC<{
         silentTap
         onTap={() => {
           triggerPlayfulMove();
+          soundEngine.playWoodTap();
           soundEngine.playAnimalSound(animal);
           setTimeout(() => soundEngine.speakWord(ANIMAL_LABELS[animal]), 180);
           onAnimalTap?.();
         }}
       >
-        <ZooExhibitAnimalSvg animal={animal} size={size} />
+        <ZooExhibitAnimalSvg animal={animal} size={size} woodStyle="seated" />
       </AnimatedZooAnimal>
       {waterTick > 0 && (
         <HabitatSurpriseBurst
@@ -992,7 +1131,6 @@ export const ShapeSorterGame: React.FC = () => {
   const [hintSlotId, setHintSlotId] = useState<string | null>(null);
   const [partyMode, setPartyMode] = useState(false);
   const [won, setWon] = useState(false);
-  const [bannerTick, setBannerTick] = useState(1);
   const [surpriseBurst, setSurpriseBurst] = useState<{
     x: number;
     y: number;
@@ -1035,7 +1173,6 @@ export const ShapeSorterGame: React.FC = () => {
       setPartyMode(false);
       setWon(false);
       setSurpriseBurst(null);
-      setBannerTick((t) => t + 1);
     },
     [difficulty]
   );
@@ -1091,11 +1228,11 @@ export const ShapeSorterGame: React.FC = () => {
   const placeItem = useCallback(
     (itemId: string) => {
       const spot = currentExhibit.spots.find((s) => s.id === itemId);
-      soundEngine.playSnap();
+      soundEngine.playWoodSnap();
       if (spot) {
         collectSticker(spot.animal);
-        setTimeout(() => soundEngine.playAnimalSound(spot.animal), 100);
-        setTimeout(() => soundEngine.speakWord(ANIMAL_LABELS[spot.animal]), 320);
+        setTimeout(() => soundEngine.playAnimalSound(spot.animal), 130);
+        setTimeout(() => soundEngine.speakWord(ANIMAL_LABELS[spot.animal]), 360);
       }
       setSelectedId(null);
       setClueItemId(null);
@@ -1155,10 +1292,10 @@ export const ShapeSorterGame: React.FC = () => {
   );
 
   /**
-   * "Who Lives Here?" interactive silhouette tap:
-   * - If the matching animal is already selected -> snaps it right in!
-   * - If NO animal is selected yet -> wiggles the shadow, plays that animal's sound,
-   *   and bounces the matching animal in the wooden dock as a playful clue!
+   * "Who Lives Here?" interactive carved cutout tap:
+   * - If the matching wooden piece is already selected -> snaps it right into the board!
+   * - If NO piece is selected yet -> wiggles the carved cutout, plays that animal's sound,
+   *   and highlights the matching wooden piece in the wooden tray as a playful clue!
    */
   const handleSlotTap = useCallback(
     (slotId: string) => {
@@ -1182,6 +1319,7 @@ export const ShapeSorterGame: React.FC = () => {
 
       const spot = activeSpots.find((s) => s.id === slotId);
       if (spot) {
+        soundEngine.playWoodTap();
         soundEngine.playAnimalSound(spot.animal);
         setWiggleMap((prev) => ({ ...prev, [slotId]: Date.now() }));
         setClueItemId(slotId);
@@ -1197,6 +1335,7 @@ export const ShapeSorterGame: React.FC = () => {
   const handlePieceTap = useCallback(
     (itemId: string) => {
       soundEngine.unlock();
+      soundEngine.playWoodTap();
       const spot = activeSpots.find((s) => s.id === itemId);
       if (spot) {
         soundEngine.playAnimalSound(spot.animal);
@@ -1222,17 +1361,24 @@ export const ShapeSorterGame: React.FC = () => {
   );
 
   const stageW = isTabletLandscape
-    ? Math.min(720, Math.round(width * 0.64))
-    : Math.min(680, width - 24);
-  const stageH = isTabletLandscape
-    ? Math.min(480, Math.max(320, height - 220))
+    ? Math.min(620, Math.round(width * 0.59))
     : isTablet
-    ? Math.min(610, Math.max(360, height - 335))
-    : Math.min(460, Math.max(300, height - 295));
+    ? Math.min(640, width - 36)
+    : Math.min(372, width - 22);
+  const stageH = isTabletLandscape
+    ? Math.min(460, Math.max(330, height - 210))
+    : isTablet
+    ? Math.min(520, Math.max(350, height - 375))
+    : Math.min(390, Math.max(275, height - 315));
 
-  const baseSpotSize = isTablet ? 136 : 94;
-  const trayAnimalSize = isTablet ? 114 : 80;
-  const traySlotSize = isTablet ? 124 : 86;
+  const boardPad = isTablet ? 14 : 10;
+  const boardHeaderH = isTablet ? 44 : 36;
+  const innerBoardW = Math.max(200, stageW - boardPad * 2 - 7);
+  const innerBoardH = Math.max(180, stageH - boardPad * 2 - boardHeaderH - 18);
+
+  const baseSpotSize = isTablet ? 144 : 98;
+  const trayAnimalSize = isTablet ? 106 : 72;
+  const traySlotSize = isTablet ? 120 : 82;
 
   /** Playful habitat scenery surprise when tapping anywhere on open background */
   const handleStageBackdropTap = useCallback(
@@ -1360,178 +1506,251 @@ export const ShapeSorterGame: React.FC = () => {
     </View>
   );
 
-  const renderOpenStage = () => (
-    <View
-      ref={stageNodeRef}
-      style={[styles.openStage, { width: stageW, height: stageH }]}
-    >
-      {/* Tappable habitat background behind animal spots for playful scenery surprises */}
-      <Pressable
-        onPress={(e) => {
-          if (wasRecentWebTouch()) return;
-          handleStageBackdropTap(e);
-        }}
+  const renderWoodenBoard = () => {
+    const count = activeSpots.length;
+    const isWideInner = innerBoardW / Math.max(1, innerBoardH) >= 1.5;
+    const maxSpotPx =
+      count <= 2
+        ? Math.min(Math.round(baseSpotSize * 1.16), Math.floor(innerBoardW * 0.4), Math.floor(innerBoardH * 0.72))
+        : count === 3 && isWideInner
+        ? Math.min(baseSpotSize, Math.floor(innerBoardW * 0.3), Math.floor(innerBoardH * 0.72))
+        : Math.min(baseSpotSize, Math.floor(innerBoardW * 0.38), Math.floor(innerBoardH * 0.43));
+
+    return (
+      <View
         style={[
-          StyleSheet.absoluteFill,
-          Platform.OS === 'web'
-            ? ({ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' } as unknown as object)
-            : null,
+          styles.woodBoardOuter,
+          isTablet && styles.woodBoardOuterTablet,
+          { width: stageW, height: stageH, padding: boardPad, paddingTop: isTablet ? 8 : 6 },
         ]}
-        accessibilityLabel={`Explore ${currentExhibit.title}`}
-        {...(Platform.OS === 'web'
-          ? ({
-              onTouchStart: (e: {
-                changedTouches?: ArrayLike<{ clientX: number; clientY: number }>;
-              }) => {
-                const t = e.changedTouches?.[0];
-                if (!t) return;
-                markWebTouchHandled();
-                handleStageBackdropTap({
-                  nativeEvent: {
-                    pageX: t.clientX,
-                    pageY: t.clientY,
-                  },
-                });
-              },
-            } as Record<string, unknown>)
-          : {})}
-      />
+      >
+        {/* 4 Carved Oak Wooden Corner Dowel Pegs */}
+        <View style={[styles.woodCornerDowel, styles.dowelTL]} pointerEvents="none" />
+        <View style={[styles.woodCornerDowel, styles.dowelTR]} pointerEvents="none" />
+        <View style={[styles.woodCornerDowel, styles.dowelBL]} pointerEvents="none" />
+        <View style={[styles.woodCornerDowel, styles.dowelBR]} pointerEvents="none" />
 
-      {/* Scenery tap surprise burst */}
-      {surpriseBurst && (
-        <HabitatSurpriseBurst
-          key={surpriseBurst.tick}
-          x={surpriseBurst.x}
-          y={surpriseBurst.y}
-          exhibit={currentExhibit.backdrop}
-        />
-      )}
-
-      {/* Brief habitat arrival pill */}
-      <ExhibitTitleBanner
-        key={`${currentExhibit.id}-${bannerTick}`}
-        title={currentExhibit.title}
-        animal={currentExhibit.badgeAnimal}
-      />
-
-      {/* Victory chorus badge before CelebrationOverlay */}
-      {partyMode && !won && (
-        <View style={[styles.partyBanner, { flexDirection: 'row', alignItems: 'center', gap: 6 }]} pointerEvents="none">
-          <StoryIcon name="sparkle" size={18} />
-          <Text style={styles.partyBannerText}>
-            {currentExhibit.title} Complete!
-          </Text>
-          <StoryIcon name="sparkle" size={18} />
+        {/* Inlaid Carved Wooden Exhibit Nameplate Header */}
+        <View style={[styles.woodBoardHeaderRow, { height: boardHeaderH }]}>
+          <View style={styles.woodNameplate}>
+            <View style={styles.brassTack} />
+            <ZooExhibitAnimalSvg
+              animal={currentExhibit.badgeAnimal}
+              size={isTablet ? 24 : 20}
+            />
+            <Text style={[styles.woodNameplateText, isTablet && { fontSize: 16 }]}>
+              {currentExhibit.title}
+            </Text>
+            <View style={styles.brassTack} />
+          </View>
         </View>
-      )}
 
-      {activeSpots.map((spot, idx) => {
-        const isPlaced = placedIds.includes(spot.id);
-        const isDragShimmer =
-          !isPlaced && draggingId === spot.id && difficulty <= 2;
-        const isHovered = !isPlaced && hoveredSlotId === spot.id;
-        const isSelectedEasy = !isPlaced && selectedId === spot.id && difficulty === 1;
-        const isHighlighted =
-          isHovered ||
-          hintSlotId === spot.id ||
-          selectedId === spot.id ||
-          isDragShimmer;
-        const animalPx = Math.round(baseSpotSize * spot.sizeFactor);
-        const resolvedPos =
-          isTabletLandscape && spot.landscapePos
-            ? spot.landscapePos
-            : isTablet && !isTabletLandscape && spot.tabletPortraitPos
-            ? spot.tabletPortraitPos
-            : spot;
-        const left = Math.round((resolvedPos.xPct / 100) * stageW - animalPx / 2);
-        const top = Math.round((resolvedPos.yPct / 100) * stageH - animalPx / 2);
-        const slotTap = makeInstantTapProps(
-          isPlaced ? undefined : () => handleSlotTap(spot.id),
-          isPlaced
-        );
-
-        return (
-          <Pressable
-            key={spot.id}
-            onPress={isPlaced ? undefined : slotTap.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isPlaced
-                ? `Tap ${ANIMAL_LABELS[spot.animal]}`
-                : `Match ${ANIMAL_LABELS[spot.animal]} shape`
-            }
+        {/* Recessed Natural Birch Wood Puzzle Surface */}
+        <View
+          ref={stageNodeRef}
+          style={[
+            styles.woodBoardInner,
+            isTablet && styles.woodBoardInnerTablet,
+          ]}
+        >
+          {/* Clipped Wood Grain + Delicate Screen-Printed Habitat Inlay */}
+          <View
             style={[
-              styles.spotAnchor,
-              { left, top, width: animalPx, height: animalPx },
-              !isPlaced ? slotTap.webStyle : null,
+              styles.woodBoardSurfaceClip,
+              isTablet && styles.woodBoardSurfaceClipTablet,
             ]}
-            {...(!isPlaced ? slotTap.webProps : {})}
+            pointerEvents="none"
           >
+            <WoodenBoardGrainSvg />
+            <Image
+              source={EXHIBIT_BACKDROP_MAP[currentExhibit.backdrop]}
+              style={styles.woodPrintedHabitat}
+              resizeMode="cover"
+            />
+            {/* Decorative inner routed woodworking groove */}
+            <View style={styles.woodRoutedGroove} />
+          </View>
+
+          {/* Tappable wooden board surface for playful habitat sounds & sparkles */}
+          <Pressable
+            onPress={(e) => {
+              if (wasRecentWebTouch()) return;
+              handleStageBackdropTap(e);
+            }}
+            style={[
+              StyleSheet.absoluteFill,
+              Platform.OS === 'web'
+                ? ({ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' } as unknown as object)
+                : null,
+            ]}
+            accessibilityLabel={`Explore ${currentExhibit.title} wooden puzzle board`}
+            {...(Platform.OS === 'web'
+              ? ({
+                  onTouchStart: (e: {
+                    changedTouches?: ArrayLike<{ clientX: number; clientY: number }>;
+                  }) => {
+                    const t = e.changedTouches?.[0];
+                    if (!t) return;
+                    markWebTouchHandled();
+                    handleStageBackdropTap({
+                      nativeEvent: {
+                        pageX: t.clientX,
+                        pageY: t.clientY,
+                      },
+                    });
+                  },
+                } as Record<string, unknown>)
+              : {})}
+          />
+
+          {/* Playful tap sparkle burst */}
+          {surpriseBurst && (
+            <HabitatSurpriseBurst
+              key={surpriseBurst.tick}
+              x={surpriseBurst.x}
+              y={surpriseBurst.y}
+              exhibit={currentExhibit.backdrop}
+            />
+          )}
+
+          {/* Victory chorus badge before CelebrationOverlay */}
+          {partyMode && !won && (
             <View
-              ref={(node) => {
-                slotRefs.current[spot.id] = node;
-              }}
-              pointerEvents={isPlaced ? 'auto' : 'none'}
-              style={[
-                styles.shapeSpot,
-                { width: animalPx, height: animalPx },
-                isHighlighted && !isPlaced && styles.shapeSpotPulse,
-              ]}
+              style={[styles.partyBanner, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}
+              pointerEvents="none"
             >
-              {isPlaced ? (
-                <LivingExhibitAnimal
-                  animal={spot.animal}
-                  size={animalPx}
-                  seed={idx + 1}
-                  partyMode={partyMode}
-                  onAnimalTap={() => {
-                    const now = Date.now();
-                    setBurstMap((prev) => ({ ...prev, [spot.id]: now }));
-                    setNamePillMap((prev) => ({ ...prev, [spot.id]: now }));
+              <StoryIcon name="sparkle" size={18} />
+              <Text style={styles.partyBannerText}>
+                {currentExhibit.title} Complete!
+              </Text>
+              <StoryIcon name="sparkle" size={18} />
+            </View>
+          )}
+
+          {/* Deeply Routed Wooden Animal Cutouts & Seated Living Wooden Pieces */}
+          {activeSpots.map((spot, idx) => {
+            const isPlaced = placedIds.includes(spot.id);
+            const isDragShimmer =
+              !isPlaced && draggingId === spot.id && difficulty <= 2;
+            const isHovered = !isPlaced && hoveredSlotId === spot.id;
+            const isSelectedEasy = !isPlaced && selectedId === spot.id && difficulty === 1;
+            const isHighlighted =
+              isHovered ||
+              hintSlotId === spot.id ||
+              selectedId === spot.id ||
+              isDragShimmer;
+
+            const animalPx = Math.max(66, Math.round(maxSpotPx * Math.min(1.06, spot.sizeFactor)));
+            const boardPos = getWoodenBoardSlotPos(
+              count,
+              idx,
+              innerBoardW,
+              innerBoardH,
+              loopVariant
+            );
+            const left = Math.round((boardPos.xPct / 100) * innerBoardW - animalPx / 2);
+            const top = Math.round((boardPos.yPct / 100) * innerBoardH - animalPx / 2);
+            const slotTap = makeInstantTapProps(
+              isPlaced ? undefined : () => handleSlotTap(spot.id),
+              isPlaced
+            );
+
+            return (
+              <Pressable
+                key={spot.id}
+                onPress={isPlaced ? undefined : slotTap.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isPlaced
+                    ? `Tap ${ANIMAL_LABELS[spot.animal]}`
+                    : `Match ${ANIMAL_LABELS[spot.animal]} wooden puzzle cutout`
+                }
+                style={[
+                  styles.spotAnchor,
+                  { left, top, width: animalPx, height: animalPx },
+                  !isPlaced ? slotTap.webStyle : null,
+                ]}
+                {...(!isPlaced ? slotTap.webProps : {})}
+              >
+                <View
+                  ref={(node) => {
+                    slotRefs.current[spot.id] = node;
                   }}
-                />
-              ) : (
-                <PulsingSilhouetteHalo
-                  active={isDragShimmer || isSelectedEasy}
-                  hovered={isHovered}
-                  wiggleTick={wiggleMap[spot.id] || 0}
-                  size={animalPx}
+                  pointerEvents={isPlaced ? 'auto' : 'none'}
+                  style={[
+                    styles.shapeSpot,
+                    { width: animalPx, height: animalPx },
+                    isHighlighted && !isPlaced && styles.shapeSpotPulse,
+                  ]}
                 >
-                  <AnimatedZooAnimal state="static" size={animalPx}>
-                    <ZooExhibitAnimalSvg
+                  {isPlaced ? (
+                    <LivingExhibitAnimal
                       animal={spot.animal}
                       size={animalPx}
-                      silhouette
-                      highlighted={isHighlighted}
+                      seed={idx + 1}
+                      partyMode={partyMode}
+                      onAnimalTap={() => {
+                        const now = Date.now();
+                        setBurstMap((prev) => ({ ...prev, [spot.id]: now }));
+                        setNamePillMap((prev) => ({ ...prev, [spot.id]: now }));
+                      }}
                     />
-                  </AnimatedZooAnimal>
-                </PulsingSilhouetteHalo>
-              )}
-              {burstMap[spot.id] && (
-                <SnapBurst key={burstMap[spot.id]} size={isTablet ? 130 : 100} />
-              )}
-              {namePillMap[spot.id] && (
-                <AnimalNamePill
-                  key={namePillMap[spot.id]}
-                  label={ANIMAL_LABELS[spot.animal]}
-                />
-              )}
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+                  ) : (
+                    <PulsingSilhouetteHalo
+                      active={isDragShimmer || isSelectedEasy}
+                      hovered={isHovered}
+                      wiggleTick={wiggleMap[spot.id] || 0}
+                      size={animalPx}
+                    >
+                      <AnimatedZooAnimal state="static" size={animalPx}>
+                        <ZooExhibitAnimalSvg
+                          animal={spot.animal}
+                          size={animalPx}
+                          woodStyle="cutout"
+                          highlighted={isHighlighted}
+                        />
+                      </AnimatedZooAnimal>
+                    </PulsingSilhouetteHalo>
+                  )}
+                  {burstMap[spot.id] && (
+                    <SnapBurst key={burstMap[spot.id]} size={isTablet ? 130 : 100} />
+                  )}
+                  {namePillMap[spot.id] && (
+                    <AnimalNamePill
+                      key={namePillMap[spot.id]}
+                      label={ANIMAL_LABELS[spot.animal]}
+                    />
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
 
-  const renderCurvedDock = () => (
+  const renderWoodenTray = () => (
     <View
       style={[
         styles.woodenDock,
         isTablet && styles.woodenDockTablet,
         isTabletLandscape && styles.woodenDockLandscape,
+        isTabletLandscape && activeSpots.length <= 2 && { minHeight: 176 },
       ]}
     >
-      <View style={styles.woodenDockGloss} pointerEvents="none" />
+      {/* Clipped carved maple wood trough background (keeps outer tray overflow:visible for dragging!) */}
+      <View
+        style={[
+          styles.woodenTrayBgClip,
+          isTablet && styles.woodenTrayBgClipTablet,
+        ]}
+        pointerEvents="none"
+      >
+        <WoodenTrayGrainSvg />
+        <View style={styles.woodenTrayInnerShadow} />
+      </View>
+
       {trayItems.map((item, idx) => {
         const isPlaced = placedIds.includes(item.id);
         const isSelected = selectedId === item.id;
@@ -1543,18 +1762,23 @@ export const ShapeSorterGame: React.FC = () => {
             style={[
               styles.dockSlot,
               { width: traySlotSize, height: traySlotSize },
+              isPlaced && styles.dockSlotPlaced,
               isClued && styles.dockSlotClue,
             ]}
           >
             {!isPlaced && (
               <DraggablePiece
                 selected={isSelected}
-                dragScale={1}
-                onDragStateChange={(active) =>
+                dragScale={1.06}
+                onDragStateChange={(active) => {
+                  if (active) {
+                    soundEngine.unlock();
+                    soundEngine.playWoodTap();
+                  }
                   setDraggingId((prev) =>
                     active ? item.id : prev === item.id ? null : prev
-                  )
-                }
+                  );
+                }}
                 onDragMove={(a) => handleDragMove(item.id, a)}
                 onDrop={(a) => handleDrop(item.id, a)}
                 onTap={() => handlePieceTap(item.id)}
@@ -1569,7 +1793,7 @@ export const ShapeSorterGame: React.FC = () => {
                     <ZooExhibitAnimalSvg
                       animal={item.animal}
                       size={trayAnimalSize}
-                      stickerRim
+                      woodStyle="piece"
                       highlighted={isSelected || isClued}
                     />
                   </AnimatedZooAnimal>
@@ -1584,7 +1808,7 @@ export const ShapeSorterGame: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Full-bleed edge-to-edge living Zoo Exhibit backdrop */}
+      {/* Full-bleed edge-to-edge living Zoo Exhibit backdrop surrounding the wooden board */}
       <FullBleedExhibitBackdrop exhibit={currentExhibit.backdrop} />
 
       <GameHeader
@@ -1598,15 +1822,15 @@ export const ShapeSorterGame: React.FC = () => {
         <>
           <View style={styles.landscapePickerWrap}>{renderExhibitPicker()}</View>
           <View style={styles.playAreaLandscape}>
-            <View style={styles.landscapeLeft}>{renderOpenStage()}</View>
-            <View style={styles.landscapeRight}>{renderCurvedDock()}</View>
+            <View style={styles.landscapeLeft}>{renderWoodenBoard()}</View>
+            <View style={styles.landscapeRight}>{renderWoodenTray()}</View>
           </View>
         </>
       ) : (
         <View style={styles.playArea}>
           {isTablet && renderExhibitPicker()}
-          {renderOpenStage()}
-          {renderCurvedDock()}
+          {renderWoodenBoard()}
+          {renderWoodenTray()}
           {!isTablet && renderExhibitPicker()}
         </View>
       )}
@@ -1629,8 +1853,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingBottom: 14,
+    paddingHorizontal: 10,
+    paddingBottom: 12,
     overflow: 'visible',
   },
   landscapePickerWrap: {
@@ -1645,15 +1869,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 24,
-    paddingHorizontal: 24,
+    gap: 22,
+    paddingHorizontal: 22,
     paddingBottom: 16,
     overflow: 'visible',
   },
   landscapeLeft: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
     zIndex: 10,
   },
   landscapeRight: {
@@ -1662,36 +1885,122 @@ const styles = StyleSheet.create({
     zIndex: 50,
     overflow: 'visible',
   },
-  openStage: {
+  /* Heirloom 3D Carved Oak & Birch Wooden Puzzle Board */
+  woodBoardOuter: {
+    backgroundColor: '#D4954E',
+    borderRadius: 24,
+    borderWidth: 3.5,
+    borderColor: '#563112',
+    borderBottomWidth: 12,
+    borderBottomColor: '#7A471B',
     position: 'relative',
     zIndex: 10,
+    shadowColor: '#2B1606',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.34,
+    shadowRadius: 16,
+    elevation: 10,
   },
-  arrivalBanner: {
+  woodBoardOuterTablet: {
+    borderRadius: 30,
+    borderBottomWidth: 14,
+  },
+  woodCornerDowel: {
     position: 'absolute',
-    top: 4,
-    alignSelf: 'center',
-    left: '50%',
-    marginLeft: -108,
-    width: 216,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 250, 236, 0.92)',
-    borderWidth: 2,
-    borderColor: 'rgba(122, 82, 44, 0.36)',
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#9E632B',
+    borderWidth: 1.6,
+    borderColor: '#5B3413',
+    zIndex: 12,
+  },
+  dowelTL: { top: 8, left: 10 },
+  dowelTR: { top: 8, right: 10 },
+  dowelBL: { bottom: 6, left: 10 },
+  dowelBR: { bottom: 6, right: 10 },
+  woodBoardHeaderRow: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 35,
-    shadowColor: '#4A3525',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 6,
-    elevation: 4,
+    marginBottom: 5,
+    zIndex: 15,
   },
-  arrivalBannerText: {
-    fontSize: 15,
-    fontWeight: '800',
+  woodNameplate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: '#FAE9C6',
+    borderRadius: 999,
+    borderWidth: 2.2,
+    borderColor: '#7A481D',
+    borderBottomWidth: 3.5,
+    paddingHorizontal: 14,
+    paddingVertical: 3,
+    shadowColor: '#4A2B12',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 3,
+  },
+  woodNameplateText: {
+    fontSize: 14,
+    fontWeight: '900',
     color: COLORS.woodDark,
+    letterSpacing: 0.2,
+  },
+  brassTack: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 3,
+    backgroundColor: '#B57B3A',
+    borderWidth: 1,
+    borderColor: '#693F17',
+  },
+  woodBoardInner: {
+    flex: 1,
+    width: '100%',
+    borderRadius: 16,
+    borderWidth: 3,
+    borderTopColor: '#996028',
+    borderLeftColor: '#B0763B',
+    borderRightColor: '#FAE5BA',
+    borderBottomColor: '#FAE5BA',
+    position: 'relative',
+    overflow: 'visible',
+  },
+  woodBoardInnerTablet: {
+    borderRadius: 20,
+  },
+  woodBoardSurfaceClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 13,
+    overflow: 'hidden',
+  },
+  woodBoardSurfaceClipTablet: {
+    borderRadius: 17,
+  },
+  woodPrintedHabitat: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    opacity: 0.16,
+  },
+  woodRoutedGroove: {
+    position: 'absolute',
+    top: 7,
+    left: 7,
+    right: 7,
+    bottom: 7,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: 'rgba(130, 78, 30, 0.22)',
   },
   partyBanner: {
     position: 'absolute',
@@ -1753,52 +2062,75 @@ const styles = StyleSheet.create({
   shapeSpotPulse: {
     transform: [{ scale: 1.07 }],
   },
+  /* Matching Carved Wooden Puzzle Piece Tray */
   woodenDock: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
+    alignContent: 'center',
     gap: 8,
     width: '96%',
-    maxWidth: 520,
-    backgroundColor: 'rgba(246, 221, 174, 0.88)',
-    borderRadius: 46,
-    borderWidth: 2,
-    borderColor: 'rgba(138, 92, 50, 0.34)',
-    borderBottomWidth: 6,
-    borderBottomColor: 'rgba(138, 92, 50, 0.44)',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    minHeight: 104,
+    maxWidth: 460,
+    backgroundColor: '#D4954E',
+    borderRadius: 24,
+    borderWidth: 3.5,
+    borderColor: '#563112',
+    borderBottomWidth: 10,
+    borderBottomColor: '#7A471B',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    minHeight: 100,
     zIndex: 50,
     overflow: 'visible',
-    shadowColor: '#4A3525',
+    position: 'relative',
+    shadowColor: '#2B1606',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    elevation: 5,
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 8,
   },
-  woodenDockGloss: {
+  woodenTrayBgClip: {
     position: 'absolute',
-    top: 4,
-    left: 22,
-    right: 22,
+    top: 5,
+    left: 5,
+    right: 5,
+    bottom: 5,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderTopColor: '#8B5421',
+    borderLeftColor: '#9E632B',
+    borderRightColor: '#F1CFA0',
+    borderBottomColor: '#F1CFA0',
+  },
+  woodenTrayBgClipTablet: {
+    top: 7,
+    left: 7,
+    right: 7,
+    bottom: 7,
+    borderRadius: 20,
+  },
+  woodenTrayInnerShadow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     height: 12,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 250, 236, 0.48)',
+    backgroundColor: 'rgba(66, 36, 12, 0.2)',
   },
   woodenDockTablet: {
-    maxWidth: 680,
-    borderRadius: 52,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
+    maxWidth: 640,
+    borderRadius: 28,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
     gap: 14,
   },
   woodenDockLandscape: {
     width: 300,
-    minHeight: 330,
-    borderRadius: 52,
-    paddingVertical: 20,
+    minHeight: 320,
+    borderRadius: 28,
+    paddingVertical: 18,
     paddingHorizontal: 14,
     gap: 12,
   },
@@ -1806,10 +2138,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'visible',
-    borderRadius: 28,
+    borderRadius: 20,
+    backgroundColor: 'rgba(92, 50, 16, 0.12)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(92, 50, 16, 0.14)',
+  },
+  dockSlotPlaced: {
+    backgroundColor: 'rgba(92, 50, 16, 0.08)',
+    borderColor: 'rgba(92, 50, 16, 0.1)',
+    borderStyle: 'dashed',
   },
   dockSlotClue: {
-    backgroundColor: 'rgba(255, 234, 118, 0.42)',
+    backgroundColor: 'rgba(255, 234, 118, 0.45)',
     borderWidth: 3,
     borderColor: '#FFE066',
   },
