@@ -1144,9 +1144,9 @@ class SoundEngine {
   }
 
   /**
-   * Whit's excited kid neural voice (en-US-AnaNeural) via bundled Web Audio sprites.
-   * Pass `{ queue: true }` for celebration cheers so Whit waits cleanly for the winning
-   * phrase to finish instead of cutting it off mid-word!
+   * Whit's playful ElevenLabs neural voice via bundled Web Audio sprites.
+   * Pass `{ queue: true }` for celebration cheers and round transitions so Whit waits
+   * cleanly for the active phrase to finish instead of cutting it off mid-word!
    */
   public speakWord(
     word: string,

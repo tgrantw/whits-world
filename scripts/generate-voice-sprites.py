@@ -57,8 +57,8 @@ POST_PAD_MS = 95  # Extra tail padding so excited consonants/exclamations never 
 
 # Provider defaults
 DEFAULT_ELEVENLABS_MODEL = "eleven_v3"
-# ElevenLabs Infinity default voice: "Jade - Upbeat and Natural" (works on all accounts)
-DEFAULT_ELEVENLABS_VOICE = "g7LVvkPWALzPxOQbF6OE"
+# ElevenLabs premade default voice: "Laura - Enthusiast, Quirky, Playful" (works on Free & Paid accounts!)
+DEFAULT_ELEVENLABS_VOICE = "FGY2WhTYpPnrIDTdsKH5"
 
 DEFAULT_OPENAI_MODEL = "gpt-4o-mini-tts"
 DEFAULT_OPENAI_VOICE = "coral"
@@ -568,8 +568,10 @@ def format_elevenlabs_text(key: str, spoken: str, model: str) -> str:
     """Add native inline emotion cue ONLY on eleven_v3 (v2 models read brackets aloud)."""
     if model != "eleven_v3":
         return spoken
-    if key in EXCITED_CHEER_KEYS or key.startswith("yes "):
+    if key in EXCITED_CHEER_KEYS or key.startswith("yes ") or key.startswith("yum "):
         return f"[excited] {spoken}"
+    if key.startswith("find ") or key.startswith("how many ") or key.startswith("pop the "):
+        return f"[playfully] {spoken}"
     if key == "try again" or key.startswith("that's "):
         return f"[warmly] {spoken}"
     return spoken
@@ -597,8 +599,10 @@ def synthesize_elevenlabs_sync(cfg: TTSConfig, key: str, spoken: str, out_mp3: P
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{urllib.parse.quote(cfg.voice)}?{qs}"
 
     if cfg.model == "eleven_v3":
-        # eleven_v3 accepts discrete stability modes: 0.0 (Creative), 0.5 (Natural), 1.0 (Robust)
-        discrete = min((0.0, 0.5, 1.0), key=lambda x: abs(x - cfg.stability))
+        # eleven_v3 accepts discrete stability modes: 0.0 (Creative), 0.5 (Natural), 1.0 (Robust).
+        # Keep ultra-short 1-letter clips (e.g. "B!", "C!") at 0.5 (Natural) for crystal-clear articulation!
+        target_stab = 0.5 if len(spoken.strip()) <= 3 else cfg.stability
+        discrete = min((0.0, 0.5, 1.0), key=lambda x: abs(x - target_stab))
         voice_settings: dict = {"stability": discrete}
     else:
         voice_settings = {
