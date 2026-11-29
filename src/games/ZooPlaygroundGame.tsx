@@ -164,8 +164,7 @@ function loadSavedPlayground(): SavedPlaygroundState {
         if (
           parsed &&
           parsed.habitat &&
-          Array.isArray(parsed.items) &&
-          parsed.items.length > 0
+          Array.isArray(parsed.items)
         ) {
           return {
             habitat: parsed.habitat,
@@ -696,6 +695,7 @@ export const ZooPlaygroundGame: React.FC = () => {
   const [partyStarAwarded, setPartyStarAwarded] = useState(false);
   const [burstMap, setBurstMap] = useState<Record<string, number>>({});
   const [savedToast, setSavedToast] = useState(false);
+  const [undoClearedItems, setUndoClearedItems] = useState<PlacedItem[] | null>(null);
 
   const [stageSize, setStageSize] = useState({
     w: Math.max(320, width),
@@ -786,9 +786,33 @@ export const ZooPlaygroundGame: React.FC = () => {
       flipX: false,
     };
 
+    setUndoClearedItems(null);
     setItems((prev) => [...prev.slice(-17), nextItem]);
     playStickerReaction(nextItem);
   };
+
+  const handleClearAll = useCallback(() => {
+    if (items.length === 0) return;
+    soundEngine.unlock();
+    soundEngine.playCardFlip();
+    soundEngine.speakWord('All clear!');
+    setUndoClearedItems(items);
+    setItems([]);
+    setSelectedUid(null);
+    setPartyActive(false);
+    if (partyTimerRef.current) {
+      clearTimeout(partyTimerRef.current);
+      partyTimerRef.current = null;
+    }
+  }, [items]);
+
+  const handleUndoClear = useCallback(() => {
+    if (!undoClearedItems || undoClearedItems.length === 0) return;
+    soundEngine.unlock();
+    soundEngine.playPop();
+    setItems(undoClearedItems);
+    setUndoClearedItems(null);
+  }, [undoClearedItems]);
 
   const handleDanceParty = () => {
     soundEngine.unlock();
@@ -1055,6 +1079,25 @@ export const ZooPlaygroundGame: React.FC = () => {
               </Text>
             </View>
           </TactileButton>
+
+          <TactileButton
+            onPress={handleClearAll}
+            accessibilityLabel="Clear all animals and toys from playground"
+            disabled={items.length === 0}
+          >
+            <View
+              style={[
+                styles.clearBtn,
+                items.length === 0 && styles.clearBtnDisabled,
+                { flexDirection: 'row', alignItems: 'center', gap: 5 },
+              ]}
+            >
+              <StoryIcon name="trash" size={isTablet ? 16 : 14} />
+              <Text style={[styles.clearBtnText, isTablet && { fontSize: 14 }]}>
+                Clear All
+              </Text>
+            </View>
+          </TactileButton>
         </View>
       </View>
 
@@ -1100,6 +1143,26 @@ export const ZooPlaygroundGame: React.FC = () => {
               onMoveCommit={handleMoveCommit}
             />
           ))}
+
+          {/* Friendly Empty-Stage Prompt + Instant Undo after Clear All */}
+          {items.length === 0 && (
+            <View style={styles.emptyStageDock}>
+              <Text style={styles.emptyStageText}>
+                Tap friends or toys below to build your zoo!
+              </Text>
+              {undoClearedItems && undoClearedItems.length > 0 && (
+                <TactileButton
+                  onPress={handleUndoClear}
+                  accessibilityLabel="Undo clear all"
+                >
+                  <View style={styles.undoClearBtn}>
+                    <StoryIcon name="undo" size={15} color={COLORS.woodDark} />
+                    <Text style={styles.undoClearText}>Undo</Text>
+                  </View>
+                </TactileButton>
+              )}
+            </View>
+          )}
 
           {/* Floating Edit Toolbar for the Currently Selected Sticker */}
           {selectedItem && (
@@ -1413,6 +1476,23 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#1E5E2B',
   },
+  clearBtn: {
+    backgroundColor: '#FFE8E5',
+    borderRadius: 18,
+    borderWidth: 2.5,
+    borderColor: '#B83932',
+    borderBottomWidth: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  clearBtnDisabled: {
+    opacity: 0.45,
+  },
+  clearBtnText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#8E231D',
+  },
   stageOuterWrap: {
     flex: 1,
     width: '100%',
@@ -1472,6 +1552,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 30,
+  },
+  emptyStageDock: {
+    position: 'absolute',
+    bottom: 14,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(255, 250, 238, 0.94)',
+    borderRadius: 24,
+    borderWidth: 2.5,
+    borderColor: COLORS.woodBorder,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    maxWidth: '90%',
+    zIndex: 40,
+    shadowColor: '#2B1B0E',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  emptyStageText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: COLORS.woodDark,
+    textAlign: 'center',
+  },
+  undoClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFE8A3',
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: COLORS.woodDark,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  undoClearText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.woodDark,
   },
   editDock: {
     position: 'absolute',

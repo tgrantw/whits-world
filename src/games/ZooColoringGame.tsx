@@ -269,10 +269,32 @@ interface RegionMeta {
 
 interface PageRegionMap {
   labels: Int16Array; // exact interior region ID per pixel (0 = ink barrier)
-  fillLabels: Int16Array; // 1px dilated under-ink region ID for zero white halo!
+  fillLabels: Int16Array; // 2px dilated under-ink region ID for zero white halo!
   regions: RegionMeta[];
+  regionById: Map<number, RegionMeta>;
   img: HTMLImageElement;
 }
+
+const MIN_REGION_PX = 8;
+
+const HIT_SEARCH_RINGS: { radius: number; offsets: [number, number][] }[] = [
+  2, 4, 6, 8, 10, 12, 15, 18,
+].map((radius) => {
+  const steps = radius <= 4 ? 8 : radius <= 10 ? 12 : 16;
+  const seen = new Set<string>();
+  const offsets: [number, number][] = [];
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    const dx = Math.round(Math.cos(angle) * radius);
+    const dy = Math.round(Math.sin(angle) * radius);
+    const k = `${dx},${dy}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      offsets.push([dx, dy]);
+    }
+  }
+  return { radius, offsets };
+});
 
 const regionMapCache = new Map<string, PageRegionMap>();
 
@@ -301,15 +323,17 @@ function hexToRgb(hex: string): [number, number, number] {
 function buildRegionMapFromImage(img: HTMLImageElement): PageRegionMap {
   const w = MASK_SIZE;
   const h = MASK_SIZE;
+  const totalPx = w * h;
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;
   const ctx = off.getContext('2d');
   if (!ctx) {
     return {
-      labels: new Int16Array(w * h),
-      fillLabels: new Int16Array(w * h),
+      labels: new Int16Array(totalPx),
+      fillLabels: new Int16Array(totalPx),
       regions: [],
+      regionById: new Map(),
       img,
     };
   }
@@ -318,8 +342,8 @@ function buildRegionMapFromImage(img: HTMLImageElement): PageRegionMap {
   const data = ctx.getImageData(0, 0, w, h).data;
 
   // Build crisp 1px-closed ink barrier so no fill ever leaks across anti-aliased outlines
-  const rawInk = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) {
+  const rawInk = new Uint8Array(totalPx);
+  for (let i = 0; i < totalPx; i++) {
     if (data[i * 4 + 3] >= 95) {
       rawInk[i] = 1;
     }
@@ -338,13 +362,16 @@ function buildRegionMapFromImage(img: HTMLImageElement): PageRegionMap {
     }
   }
 
-  const labels = new Int16Array(w * h);
-  const queue = new Int32Array(w * h);
-  const regions: RegionMeta[] = [];
+  const labels = new Int16Array(totalPx);
+  const queue = new Int32Array(totalPx);
+  const stats = new Map<
+    number,
+    { count: number; sumX: number; sumY: number; minY: number; maxY: number }
+  >();
   let nextId = 1;
 
-  for (let start = 0; start < w * h; start++) {
-    if (barrier[start] || labels[start] !== 0) continue;
+  const floodFrom = (start: number, barArr: Uint8Array) => {
+    if (nextId >= 32000) return;
     const rid = nextId++;
     let head = 0;
     let tail = 0;
@@ -369,45 +396,103 @@ function buildRegionMapFromImage(img: HTMLImageElement): PageRegionMap {
 
       if (x > 0) {
         const n = idx - 1;
-        if (!barrier[n] && labels[n] === 0) {
+        if (!barArr[n] && labels[n] === 0) {
           labels[n] = rid;
           queue[tail++] = n;
         }
       }
       if (x + 1 < w) {
         const n = idx + 1;
-        if (!barrier[n] && labels[n] === 0) {
+        if (!barArr[n] && labels[n] === 0) {
           labels[n] = rid;
           queue[tail++] = n;
         }
       }
       if (y > 0) {
         const n = idx - w;
-        if (!barrier[n] && labels[n] === 0) {
+        if (!barArr[n] && labels[n] === 0) {
           labels[n] = rid;
           queue[tail++] = n;
         }
       }
       if (y + 1 < h) {
         const n = idx + w;
-        if (!barrier[n] && labels[n] === 0) {
+        if (!barArr[n] && labels[n] === 0) {
           labels[n] = rid;
           queue[tail++] = n;
         }
       }
     }
 
-    if (count >= 160) {
-      regions.push({
+    stats.set(rid, { count, sumX, sumY, minY, maxY });
+  };
+
+  // Pass 1: Flood interior using 1px-dilated barrier (zero leaks, preserves saved region IDs)
+  for (let start = 0; start < totalPx; start++) {
+    if (!barrier[start] && labels[start] === 0) {
+      floodFrom(start, barrier);
+    }
+  }
+
+  // Pass 2: Restore the 1px interior rim inside rawInk === 0 so small spots keep their full area
+  const restored = new Int16Array(labels);
+  for (let y = 1; y < h - 1; y++) {
+    const row = y * w;
+    for (let x = 1; x < w - 1; x++) {
+      const idx = row + x;
+      if (rawInk[idx] || labels[idx] !== 0) continue;
+      const n =
+        labels[idx - 1] ||
+        labels[idx + 1] ||
+        labels[idx - w] ||
+        labels[idx + w];
+      if (n) {
+        restored[idx] = n;
+        const st = stats.get(n);
+        if (st) {
+          st.count += 1;
+          st.sumX += x;
+          st.sumY += y;
+          if (y < st.minY) st.minY = y;
+          if (y > st.maxY) st.maxY = y;
+        }
+      }
+    }
+  }
+  labels.set(restored);
+
+  // Pass 3: Rescue any narrow enclosed pockets that 1px barrier dilation pinched shut
+  for (let start = 0; start < totalPx; start++) {
+    if (!rawInk[start] && labels[start] === 0) {
+      floodFrom(start, rawInk);
+    }
+  }
+
+  // Register every visible spot (>= 8px) and zero out sub-threshold specks in labels
+  // so no dead ID can ever block tap hit-testing!
+  const regions: RegionMeta[] = [];
+  const regionById = new Map<number, RegionMeta>();
+  for (const [rid, st] of stats.entries()) {
+    if (st.count >= MIN_REGION_PX) {
+      const meta: RegionMeta = {
         id: rid,
         key: `r${rid}`,
-        pixelCount: count,
-        cx: sumX / count,
-        cy: sumY / count,
-        minY,
-        maxY,
+        pixelCount: st.count,
+        cx: st.sumX / st.count,
+        cy: st.sumY / st.count,
+        minY: st.minY,
+        maxY: st.maxY,
         isSky: false,
-      });
+      };
+      regions.push(meta);
+      regionById.set(rid, meta);
+    }
+  }
+
+  for (let i = 0; i < totalPx; i++) {
+    const rid = labels[i];
+    if (rid !== 0 && !regionById.has(rid)) {
+      labels[i] = 0;
     }
   }
 
@@ -419,7 +504,7 @@ function buildRegionMapFromImage(img: HTMLImageElement): PageRegionMap {
     }
   }
 
-  // Dilate region IDs 2px underneath the thick 7px ink lines for ZERO white anti-alias fringe!
+  // Dilate valid region IDs 2px underneath the ink lines for ZERO white anti-alias fringe!
   let curFill = new Int16Array(labels);
   for (let pass = 0; pass < 2; pass++) {
     const nextFill = new Int16Array(curFill);
@@ -439,7 +524,7 @@ function buildRegionMapFromImage(img: HTMLImageElement): PageRegionMap {
     curFill = nextFill;
   }
 
-  return { labels, fillLabels: curFill, regions, img };
+  return { labels, fillLabels: curFill, regions, regionById, img };
 }
 
 function loadSavedCompletedPages(): string[] {
@@ -890,12 +975,12 @@ export const ZooColoringGame: React.FC = () => {
 
   const canvasSize = useMemo(() => {
     if (isTabletLandscape) {
-      return Math.min(500, Math.max(320, Math.min(height - 210, width - 390)));
+      return Math.min(488, Math.max(308, Math.min(height - 238, width - 390)));
     }
     if (isTablet) {
-      return Math.min(480, Math.max(300, Math.min(width - 64, height - 385)));
+      return Math.min(468, Math.max(292, Math.min(width - 64, height - 412)));
     }
-    return Math.min(336, Math.max(232, Math.min(width - 32, height - 356)));
+    return Math.min(332, Math.max(224, Math.min(width - 32, height - 384)));
   }, [height, isTablet, isTabletLandscape, width]);
 
   const nextActiveColor = useCallback(() => {
@@ -1094,37 +1179,51 @@ export const ZooColoringGame: React.FC = () => {
     [nextActiveColor, redrawCanvas, triggerPageMasterpiece]
   );
 
-  const hitTestRegionAt = useCallback((mx: number, my: number): RegionMeta | null => {
-    const map = regionMapCache.get(pageRef.current.id);
-    if (!map) return null;
-    const xi = Math.max(0, Math.min(MASK_SIZE - 1, Math.round(mx)));
-    const yi = Math.max(0, Math.min(MASK_SIZE - 1, Math.round(my)));
+  const hitTestRegionAt = useCallback(
+    (mx: number, my: number, maxRadius = 18): RegionMeta | null => {
+      const map = regionMapCache.get(pageRef.current.id);
+      if (!map) return null;
+      const xi = Math.max(0, Math.min(MASK_SIZE - 1, Math.round(mx)));
+      const yi = Math.max(0, Math.min(MASK_SIZE - 1, Math.round(my)));
 
-    // Try exact pixel first, then tiny 4px spiral in case toddler tapped directly on an ink line!
-    let rid = map.labels[yi * MASK_SIZE + xi];
-    if (!rid) {
-      for (const [dx, dy] of [
-        [3, 0],
-        [-3, 0],
-        [0, 3],
-        [0, -3],
-        [5, 5],
-        [-5, -5],
-        [5, -5],
-        [-5, 5],
-      ]) {
-        const nx = Math.max(0, Math.min(MASK_SIZE - 1, xi + dx));
-        const ny = Math.max(0, Math.min(MASK_SIZE - 1, yi + dy));
-        const cand = map.labels[ny * MASK_SIZE + nx];
-        if (cand) {
-          rid = cand;
-          break;
-        }
+      // 1. Direct interior hit: instant O(1) lookup for any valid region (big or small!)
+      const directId = map.labels[yi * MASK_SIZE + xi];
+      if (directId) {
+        const directMeta = map.regionById.get(directId);
+        if (directMeta) return directMeta;
       }
-    }
-    if (!rid) return null;
-    return map.regions.find((r) => r.id === rid) ?? null;
-  }, []);
+
+      // 2. If the tap landed on a thick dark ink outline, expand outward ring by ring.
+      // At the closest ring that touches valid regions, prefer non-sky and smaller enclosed spots
+      // so tapping the outline of a small spot (giraffe spots, toenails, petals, etc.) fills it!
+      for (const ring of HIT_SEARCH_RINGS) {
+        if (ring.radius > maxRadius) break;
+        let bestNonSky: RegionMeta | null = null;
+        let bestSky: RegionMeta | null = null;
+
+        for (const [dx, dy] of ring.offsets) {
+          const nx = xi + dx;
+          const ny = yi + dy;
+          if (nx < 0 || nx >= MASK_SIZE || ny < 0 || ny >= MASK_SIZE) continue;
+          const candId = map.labels[ny * MASK_SIZE + nx];
+          if (!candId) continue;
+          const meta = map.regionById.get(candId);
+          if (!meta) continue;
+          if (meta.isSky) {
+            if (!bestSky) bestSky = meta;
+          } else if (!bestNonSky || meta.pixelCount < bestNonSky.pixelCount) {
+            bestNonSky = meta;
+          }
+        }
+
+        if (bestNonSky) return bestNonSky;
+        if (bestSky) return bestSky;
+      }
+
+      return null;
+    },
+    []
+  );
 
   // Direct non-passive DOM touch & pointer handlers on the coloring <canvas> (0ms iPad/Android touch!)
   const winCleanupRef = useRef<(() => void) | null>(null);
@@ -1187,7 +1286,7 @@ export const ZooColoringGame: React.FC = () => {
 
       if (curTool === 'fill') {
         lastSlideRegionRef.current = null;
-        const hit = hitTestRegionAt(pt.mx, pt.my);
+        const hit = hitTestRegionAt(pt.mx, pt.my, 18);
         if (hit) {
           lastSlideRegionRef.current = hit.key;
           applyRegionFill(hit.key, pt.localX, pt.localY);
@@ -1211,7 +1310,7 @@ export const ZooColoringGame: React.FC = () => {
       const onSlidePoint = (cx: number, cy: number) => {
         const p = getMaskPoint(cx, cy);
         if (toolRef.current === 'fill') {
-          const hit = hitTestRegionAt(p.mx, p.my);
+          const hit = hitTestRegionAt(p.mx, p.my, 5);
           if (hit && hit.key !== lastSlideRegionRef.current) {
             lastSlideRegionRef.current = hit.key;
             applyRegionFill(hit.key, p.localX, p.localY);
@@ -1316,6 +1415,7 @@ export const ZooColoringGame: React.FC = () => {
       const t = ev.changedTouches[0];
       if (!t) return;
       if (ev.cancelable) ev.preventDefault();
+      lastTouchEndRef.current = Date.now();
       beginCanvasGesture('touch', t.identifier, t.clientX, t.clientY);
     };
     const onPointerDown = (ev: PointerEvent) => {
@@ -1605,6 +1705,19 @@ export const ZooColoringGame: React.FC = () => {
 
   const renderCanvas = () => (
     <View style={styles.canvasColumn}>
+      {/* Interactive Hear Animal Badge cleanly ABOVE the coloring page so zero spots are ever blocked! */}
+      <View style={styles.hearAnimalWrap}>
+        <TactileButton
+          onPress={handleHearAnimal}
+          accessibilityLabel={`Hear ${page.title}`}
+        >
+          <View style={[styles.hearAnimalPill, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
+            <StoryIcon name="speaker" size={14} />
+            <Text style={styles.hearAnimalText}>{page.title}</Text>
+          </View>
+        </TactileButton>
+      </View>
+
       <Animated.View
         style={[
           styles.paperFrame,
@@ -1680,19 +1793,6 @@ export const ZooColoringGame: React.FC = () => {
           {masterpieceTick > 0 && (
             <MasterpieceBanner key={masterpieceTick} title={page.title} />
           )}
-        </View>
-
-        {/* Interactive Hear Animal Badge */}
-        <View style={styles.hearAnimalWrap}>
-          <TactileButton
-            onPress={handleHearAnimal}
-            accessibilityLabel={`Hear ${page.title}`}
-          >
-            <View style={[styles.hearAnimalPill, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-              <StoryIcon name="speaker" size={14} />
-              <Text style={styles.hearAnimalText}>{page.title}</Text>
-            </View>
-          </TactileButton>
         </View>
 
         {savedToast && (
@@ -2040,9 +2140,9 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   hearAnimalWrap: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
+    marginBottom: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
     zIndex: 25,
   },
   hearAnimalPill: {
