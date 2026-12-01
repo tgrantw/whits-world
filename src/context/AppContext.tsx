@@ -24,8 +24,10 @@ import {
 } from '../theme';
 import {
   AdventureSession,
+  buildCuratedStorybook,
   buildWhitAdventure,
   pickNextBonusSticker,
+  StorybookId,
 } from '../utils/adventureBuilder';
 
 export interface ParentStats {
@@ -44,6 +46,7 @@ interface AdventureMetaRecord {
   completedToday: number;
   totalCompleted: number;
   recentGameIds: GameId[];
+  bookReadCounts: Partial<Record<StorybookId, number>>;
 }
 
 interface AppContextValue {
@@ -63,6 +66,7 @@ interface AppContextValue {
   adventureTrailVisible: boolean;
   isAdventureStopActive: boolean;
   adventuresCompletedToday: number;
+  bookReadCounts: Partial<Record<StorybookId, number>>;
   parentGateVisible: boolean;
   paywallVisible: boolean;
   pendingLockedGame: GameId | null;
@@ -86,6 +90,7 @@ interface AppContextValue {
   launchPendingLockedGame: () => void;
   goHome: () => void;
   startOrResumeAdventure: () => void;
+  selectStorybook: (bookId: StorybookId) => void;
   shuffleAdventure: () => void;
   launchCurrentAdventureStop: () => void;
   completeCurrentAdventureStop: () => void;
@@ -267,11 +272,24 @@ function readAdventureMeta(): AdventureMetaRecord {
   const recentGameIds = Array.isArray(saved.recentGameIds)
     ? (saved.recentGameIds.filter((x) => typeof x === 'string') as GameId[])
     : [];
+  const rawCounts =
+    saved.bookReadCounts &&
+    typeof saved.bookReadCounts === 'object' &&
+    !Array.isArray(saved.bookReadCounts)
+      ? saved.bookReadCounts
+      : {};
+  const bookReadCounts: Partial<Record<StorybookId, number>> = {};
+  for (const [k, v] of Object.entries(rawCounts)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+      bookReadCounts[k as StorybookId] = Math.floor(v);
+    }
+  }
   return {
     date: today,
     completedToday,
     totalCompleted,
     recentGameIds,
+    bookReadCounts,
   };
 }
 
@@ -624,7 +642,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     soundEngine.playPop();
 
     const cur = activeAdventureRef.current;
-    if (cur && !cur.bonusClaimed && cur.currentIndex < cur.stops.length) {
+    if (
+      cur &&
+      !cur.bonusClaimed &&
+      cur.completedStops.length > 0 &&
+      cur.currentIndex < cur.stops.length
+    ) {
       setActiveAdventure({ ...cur, walkFromIndex: null });
       setIsAdventureStopActive(false);
       setActiveGame(null);
@@ -632,24 +655,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       return;
     }
 
-    const fresh = buildWhitAdventure({
-      isUnlocked,
-      canPlayFreeSample,
-      recentGameIds: adventureMeta.recentGameIds,
-      adventureIndex: adventureMeta.totalCompleted + adventureShuffleCountRef.current,
-    });
-    setActiveAdventure(fresh);
+    // Open Whit's Interactive Bookshelf so the child can pick their favorite cover!
+    setActiveAdventure(null);
     setIsAdventureStopActive(false);
     setActiveGame(null);
     setLatestUnlockedAccessory(null);
     setLatestCollectedSticker(null);
     setAdventureTrailVisible(true);
-  }, [
-    adventureMeta.recentGameIds,
-    adventureMeta.totalCompleted,
-    canPlayFreeSample,
-    isUnlocked,
-  ]);
+  }, []);
+
+  const selectStorybook = useCallback(
+    (bookId: StorybookId) => {
+      soundEngine.unlock();
+      soundEngine.warmStorySprite();
+      soundEngine.stopVoice();
+      soundEngine.playPageTurn();
+
+      const cur = activeAdventureRef.current;
+      if (
+        cur &&
+        !cur.bonusClaimed &&
+        cur.bookId === bookId &&
+        cur.completedStops.length > 0 &&
+        cur.currentIndex < cur.stops.length
+      ) {
+        setActiveAdventure({ ...cur, walkFromIndex: null });
+        setIsAdventureStopActive(false);
+        setActiveGame(null);
+        setAdventureTrailVisible(true);
+        return;
+      }
+
+      const fresh = buildCuratedStorybook(bookId, {
+        isUnlocked,
+        canPlayFreeSample,
+      });
+      setActiveAdventure(fresh);
+      setIsAdventureStopActive(false);
+      setActiveGame(null);
+      setLatestUnlockedAccessory(null);
+      setLatestCollectedSticker(null);
+      setAdventureTrailVisible(true);
+    },
+    [canPlayFreeSample, isUnlocked]
+  );
 
   const shuffleAdventure = useCallback(() => {
     soundEngine.unlock();
@@ -760,12 +809,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       const today = todayStamp();
+      const finishedBookId = cur.bookId;
       setAdventureMeta((prev) => {
+        const prevCounts = prev.bookReadCounts ?? {};
+        const nextCounts: Partial<Record<StorybookId, number>> = {
+          ...prevCounts,
+          [finishedBookId]: (prevCounts[finishedBookId] ?? 0) + 1,
+        };
         const next: AdventureMetaRecord = {
           date: today,
           completedToday: prev.date === today ? prev.completedToday + 1 : 1,
           totalCompleted: prev.totalCompleted + 1,
           recentGameIds: cur.stops.map((s) => s.gameId),
+          bookReadCounts: nextCounts,
         };
         writeJsonStorage(ADVENTURE_META_KEY, next);
         return next;
@@ -794,28 +850,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     soundEngine.unlock();
     soundEngine.warmStorySprite();
     soundEngine.stopVoice();
-    soundEngine.playPop();
-    const prevIds = activeAdventureRef.current
-      ? activeAdventureRef.current.stops.map((s) => s.gameId)
-      : adventureMeta.recentGameIds;
-    const fresh = buildWhitAdventure({
-      isUnlocked,
-      canPlayFreeSample,
-      recentGameIds: prevIds,
-      adventureIndex: adventureMeta.totalCompleted + adventureShuffleCountRef.current,
-    });
-    setActiveAdventure(fresh);
+    soundEngine.playCardFlip();
+    setActiveAdventure(null);
     setIsAdventureStopActive(false);
     setActiveGame(null);
     setLatestUnlockedAccessory(null);
     setLatestCollectedSticker(null);
     setAdventureTrailVisible(true);
-  }, [
-    adventureMeta.recentGameIds,
-    adventureMeta.totalCompleted,
-    canPlayFreeSample,
-    isUnlocked,
-  ]);
+  }, []);
 
   const openAdventureBonusTreat = useCallback(
     (gameId: GameId) => {
@@ -1135,6 +1177,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       adventureTrailVisible,
       isAdventureStopActive,
       adventuresCompletedToday,
+      bookReadCounts: adventureMeta.bookReadCounts,
       parentGateVisible,
       paywallVisible,
       pendingLockedGame,
@@ -1158,6 +1201,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       launchPendingLockedGame,
       goHome,
       startOrResumeAdventure,
+      selectStorybook,
       shuffleAdventure,
       launchCurrentAdventureStop,
       completeCurrentAdventureStop,
@@ -1196,6 +1240,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       adventureTrailVisible,
       isAdventureStopActive,
       adventuresCompletedToday,
+      adventureMeta.bookReadCounts,
       parentGateVisible,
       paywallVisible,
       pendingLockedGame,
@@ -1219,6 +1264,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       launchPendingLockedGame,
       goHome,
       startOrResumeAdventure,
+      selectStorybook,
       shuffleAdventure,
       launchCurrentAdventureStop,
       completeCurrentAdventureStop,

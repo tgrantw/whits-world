@@ -441,6 +441,22 @@ class SoundEngine {
     this.playTone(freq * 3, 0, 0.09, 0.025, 'sine');
   }
 
+  /** Bright sunlit harp sparkle when toddlers tap the sun, rainbow, or flowers in Storytime */
+  public playSunChime(): void {
+    this.playTone(523.25, 0, 0.24, 0.11, 'sine'); // C5
+    this.playTone(659.25, 0.06, 0.26, 0.11, 'sine'); // E5
+    this.playTone(783.99, 0.12, 0.3, 0.12, 'triangle'); // G5
+    this.playTone(1046.5, 0.18, 0.36, 0.09, 'sine'); // C6
+  }
+
+  /** Dreamy soft music-box / kalimba lullaby chord for Whit's Starlight Story moon & stars */
+  public playLullabyChime(): void {
+    this.playTone(392.0, 0, 0.42, 0.095, 'sine'); // G4
+    this.playTone(493.88, 0.09, 0.44, 0.095, 'sine'); // B4
+    this.playTone(587.33, 0.18, 0.48, 0.1, 'sine'); // D5
+    this.playTone(783.99, 0.27, 0.54, 0.08, 'sine'); // G5
+  }
+
   private getNoiseBuffer(ctx: AudioCtx): AudioBuffer {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
@@ -1274,13 +1290,30 @@ class SoundEngine {
   }
 
   /**
+   * Returns exact bundled clip durations (in ms) for each storybook phrase
+   * so read-along word highlighting stays in lockstep with studio narration.
+   */
+  public getStoryPhraseDurationsMs(phrases: string[]): number[] {
+    return phrases.map((p) => {
+      const key = normalizeSpeechKey(p);
+      const ref = key ? VOICE_CLIPS[key] : undefined;
+      return ref ? Math.round(ref[2] * 1000) : Math.max(900, p.length * 55);
+    });
+  }
+
+  /**
    * Plays an ordered sequence of pre-recorded ElevenLabs storybook clips seamlessly on
    * the Web Audio timeline (e.g., page opener + story sentence & prompt).
    * Returns the estimated playback duration in milliseconds for visual Read Aloud glow.
    */
   public speakStorySequence(
     phrases: string[],
-    opts?: { queue?: boolean; gapSec?: number; minGapSec?: number }
+    opts?: {
+      queue?: boolean;
+      gapSec?: number;
+      minGapSec?: number;
+      onStart?: () => void;
+    }
   ): number {
     if (this.muted || Platform.OS !== 'web' || typeof window === 'undefined') {
       return 0;
@@ -1289,6 +1322,7 @@ class SoundEngine {
     const gapSec = opts?.gapSec ?? 0.045;
     const queue = Boolean(opts?.queue);
     const minGapSec = opts?.minGapSec ?? 0.14;
+    const onStart = opts?.onStart;
     const clips: ScheduledClip[] = [];
 
     for (let i = 0; i < phrases.length; i++) {
@@ -1297,6 +1331,7 @@ class SoundEngine {
       const ref = VOICE_CLIPS[key];
       if (!ref) {
         // Fallback if any single phrase isn't in the sprite manifest
+        onStart?.();
         this.speakWord(phrases.join(' '), { queue, minGapSec });
         return 2500;
       }
@@ -1317,6 +1352,7 @@ class SoundEngine {
 
     const ctx = this.getContext();
     if (!ctx) {
+      onStart?.();
       this.speakFallback(phrases.join(' '), queue);
       return totalMs;
     }
@@ -1335,6 +1371,7 @@ class SoundEngine {
     }
 
     if (allReady && (!queue || this.pendingVoiceDecodes === 0)) {
+      onStart?.();
       this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token, queue, minGapSec);
       return totalMs;
     }
@@ -1356,10 +1393,12 @@ class SoundEngine {
           if (token !== this.speechToken || this.muted) return;
           for (const [, buf] of pairs) {
             if (!buf) {
+              onStart?.();
               this.speakFallback(phrases.join(' '), queue);
               return;
             }
           }
+          onStart?.();
           this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token, queue, minGapSec);
         } finally {
           this.pendingVoiceDecodes = Math.max(0, this.pendingVoiceDecodes - 1);

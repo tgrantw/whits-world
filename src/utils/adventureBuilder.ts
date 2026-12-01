@@ -2,6 +2,16 @@ import { GameId, GAMES, GameMeta } from '../theme';
 
 export type AdventureStopRole = 'warmup' | 'discover' | 'finale';
 
+export type StorybookId =
+  | 'sunny-day'
+  | 'rainbow-morning'
+  | 'starlight-story'
+  | 'happy-picnic'
+  | 'big-zoo-walk'
+  | 'jungle-surprise';
+
+export type StorybookMood = 'day' | 'twilight';
+
 export interface AdventureStop {
   gameId: GameId;
   role: AdventureStopRole;
@@ -11,6 +21,8 @@ export interface AdventureStop {
 
 export interface AdventureSession {
   id: string;
+  bookId: StorybookId;
+  mood: StorybookMood;
   title: string;
   stops: AdventureStop[];
   /** 0, 1, 2 for active stop; 3 when all stops are complete */
@@ -59,15 +71,6 @@ export const ADVENTURE_BONUS_TREATS: AdventureBonusTreat[] = [
   },
 ];
 
-const ADVENTURE_TITLES = [
-  'Whit’s Sunny Day',
-  'Whit’s Big Zoo Walk',
-  'Whit’s Starlight Story',
-  'Whit’s Rainbow Morning',
-  'Whit’s Happy Picnic',
-  'Whit’s Jungle Surprise',
-];
-
 export type StoryBackdropKey =
   | 'bgClearing'
   | 'bgAquarium'
@@ -76,6 +79,109 @@ export type StoryBackdropKey =
   | 'bgArctic'
   | 'bgFarm'
   | 'bgAdventureMap';
+
+export interface StorybookDefinition {
+  id: StorybookId;
+  /** Must exactly match an existing ElevenLabs voice-story.mp3 title clip */
+  title: string;
+  /** Compact title for narrow phone top-bar pill (zero ellipsis truncation) */
+  shortTitle: string;
+  tagline: string;
+  spineColor: string;
+  spineDark: string;
+  accentColor: string;
+  backdropKey: StoryBackdropKey;
+  featuredAnimal: StoryPageBeat['friendAnimal'];
+  mood: StorybookMood;
+  curatedStops: [GameId, GameId, GameId];
+}
+
+export const STORYBOOK_CATALOG: StorybookDefinition[] = [
+  {
+    id: 'sunny-day',
+    title: 'Whit’s Sunny Day',
+    shortTitle: 'Sunny Day',
+    tagline: 'Morning Play',
+    spineColor: '#2E6E40',
+    spineDark: '#1F4D2C',
+    accentColor: '#F5CB54',
+    backdropKey: 'bgClearing',
+    featuredAnimal: 'monkey',
+    mood: 'day',
+    curatedStops: ['shape-sorter', 'color-match', 'ball-pass'],
+  },
+  {
+    id: 'rainbow-morning',
+    title: 'Whit’s Rainbow Morning',
+    shortTitle: 'Rainbow',
+    tagline: 'Colors & Splash',
+    spineColor: '#217488',
+    spineDark: '#165261',
+    accentColor: '#7BE0EE',
+    backdropKey: 'bgAquarium',
+    featuredAnimal: 'whale',
+    mood: 'day',
+    curatedStops: ['color-line-match', 'color-match', 'bubble-pop'],
+  },
+  {
+    id: 'starlight-story',
+    title: 'Whit’s Starlight Story',
+    shortTitle: 'Starlight',
+    tagline: 'Cozy Bedtime',
+    spineColor: '#2D3570',
+    spineDark: '#1C224D',
+    accentColor: '#FAD972',
+    backdropKey: 'bgSanctuary',
+    featuredAnimal: 'panda',
+    mood: 'twilight',
+    curatedStops: ['baby-match', 'trace-trail', 'jungle-music'],
+  },
+  {
+    id: 'happy-picnic',
+    title: 'Whit’s Happy Picnic',
+    shortTitle: 'Picnic',
+    tagline: 'Yummy Treats',
+    spineColor: '#A63D4E',
+    spineDark: '#752734',
+    accentColor: '#F7C66A',
+    backdropKey: 'bgFarm',
+    featuredAnimal: 'hippo',
+    mood: 'day',
+    curatedStops: ['number-count', 'jungle-picnic', 'arctic-catch'],
+  },
+  {
+    id: 'big-zoo-walk',
+    title: 'Whit’s Big Zoo Walk',
+    shortTitle: 'Zoo Walk',
+    tagline: 'Zoo Friends',
+    spineColor: '#A95C2C',
+    spineDark: '#783E1B',
+    accentColor: '#F6CE68',
+    backdropKey: 'bgAdventureMap',
+    featuredAnimal: 'giraffe',
+    mood: 'day',
+    curatedStops: ['jungle-jigsaw', 'size-sorter', 'animal-peekaboo'],
+  },
+  {
+    id: 'jungle-surprise',
+    title: 'Whit’s Jungle Surprise',
+    shortTitle: 'Surprise',
+    tagline: 'ABCs & 123s',
+    spineColor: '#694285',
+    spineDark: '#492B60',
+    accentColor: '#F5CF64',
+    backdropKey: 'bgSavanna',
+    featuredAnimal: 'lion',
+    mood: 'day',
+    curatedStops: ['letter-safari', 'number-line-match', 'letter-line-match'],
+  },
+];
+
+export function getStorybookById(id?: StorybookId | null): StorybookDefinition {
+  return (
+    STORYBOOK_CATALOG.find((b) => b.id === id) ?? STORYBOOK_CATALOG[0]
+  );
+}
 
 export const STORY_FINALE_LINE_1 =
   'Hooray! Whit found the golden treasure chest and made a brand-new friend!';
@@ -269,8 +375,18 @@ const CHAPTER_TAGS = [
   'PAGE 3 OF 3 • BIG SURPRISE',
 ];
 
+const TWILIGHT_CHAPTER_TAGS = [
+  'PAGE 1 OF 3 • TWILIGHT',
+  'PAGE 2 OF 3 • STARLIGHT',
+  'PAGE 3 OF 3 • LULLABY',
+];
+
 /** Returns a short, warm picture-book story beat for any adventure game & page index */
-export function getStoryPageBeat(gameId: GameId, pageIndex: number): StoryPageBeat {
+export function getStoryPageBeat(
+  gameId: GameId,
+  pageIndex: number,
+  mood: StorybookMood = 'day'
+): StoryPageBeat {
   const safeIdx = Math.max(0, Math.min(2, pageIndex));
   const spec = GAME_STORY_SPECS[gameId] ?? {
     backdropKey: 'bgAdventureMap' as StoryBackdropKey,
@@ -282,7 +398,8 @@ export function getStoryPageBeat(gameId: GameId, pageIndex: number): StoryPageBe
   };
 
   return {
-    chapterTag: CHAPTER_TAGS[safeIdx],
+    chapterTag:
+      mood === 'twilight' ? TWILIGHT_CHAPTER_TAGS[safeIdx] : CHAPTER_TAGS[safeIdx],
     backdropKey: spec.backdropKey,
     friendAnimal: spec.friendAnimal,
     friendName: spec.friendName,
@@ -515,11 +632,99 @@ export function buildWhitAdventure(options: BuildAdventureOptions): AdventureSes
     });
   }
 
-  const title = ADVENTURE_TITLES[adventureIndex % ADVENTURE_TITLES.length];
+  const chosenBook =
+    STORYBOOK_CATALOG[adventureIndex % STORYBOOK_CATALOG.length];
 
   return {
     id: `adv-${Date.now()}-${adventureIndex}`,
-    title,
+    bookId: chosenBook.id,
+    mood: chosenBook.mood,
+    title: chosenBook.title,
+    stops,
+    currentIndex: 0,
+    completedStops: [],
+    walkFromIndex: null,
+    bonusClaimed: false,
+    bonusSticker: null,
+  };
+}
+
+/**
+ * Opens one of Whit's 6 curated hardcover picture books with its authored 3-chapter arc.
+ * On Starter Pack, preserves every free chapter and up to 1 available Daily Free Try
+ * while seamlessly substituting free games for any other paid chapters (zero dead-ends).
+ */
+export function buildCuratedStorybook(
+  bookId: StorybookId,
+  options: {
+    isUnlocked: boolean;
+    canPlayFreeSample: (id: GameId) => boolean;
+  }
+): AdventureSession {
+  const { isUnlocked, canPlayFreeSample } = options;
+  const book = getStorybookById(bookId);
+  const roles: { role: AdventureStopRole; roleLabel: string }[] = [
+    { role: 'warmup', roleLabel: 'Chapter 1' },
+    { role: 'discover', roleLabel: 'Chapter 2' },
+    { role: 'finale', roleLabel: 'Chapter 3' },
+  ];
+
+  const used = new Set<GameId>();
+  const freePool: GameId[] = [
+    'shape-sorter',
+    'color-match',
+    'color-line-match',
+    'number-count',
+    'bubble-pop',
+  ];
+
+  let sampleUsedCount = 0;
+  const stops: AdventureStop[] = [];
+
+  for (let i = 0; i < book.curatedStops.length; i++) {
+    const preferredId = book.curatedStops[i];
+    const meta = GAME_MAP[preferredId];
+    let finalId: GameId = preferredId;
+    let isFreeSample = false;
+
+    if (meta && (meta.isFree || isUnlocked)) {
+      finalId = preferredId;
+      isFreeSample = false;
+    } else if (
+      meta &&
+      !isUnlocked &&
+      sampleUsedCount === 0 &&
+      canPlayFreeSample(preferredId)
+    ) {
+      finalId = preferredId;
+      isFreeSample = true;
+      sampleUsedCount += 1;
+    } else {
+      // Seamless free fallback without repeating a stop already in this book
+      const fallback =
+        freePool.find(
+          (id) => !used.has(id) && !book.curatedStops.slice(i + 1).includes(id)
+        ) ??
+        freePool.find((id) => !used.has(id)) ??
+        'bubble-pop';
+      finalId = fallback;
+      isFreeSample = false;
+    }
+
+    used.add(finalId);
+    stops.push({
+      gameId: finalId,
+      role: roles[i].role,
+      roleLabel: roles[i].roleLabel,
+      isFreeSample,
+    });
+  }
+
+  return {
+    id: `book-${book.id}-${Date.now()}`,
+    bookId: book.id,
+    mood: book.mood,
+    title: book.title,
     stops,
     currentIndex: 0,
     completedStops: [],

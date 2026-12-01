@@ -18,15 +18,22 @@ import { soundEngine } from '../services/sound';
 import { COLORS, GAMES, getAnimalDisplayName } from '../theme';
 import {
   ADVENTURE_BONUS_TREATS,
+  getStorybookById,
   getStoryPageBeat,
   STORY_FINALE_LINE_1,
   STORY_FINALE_LINE_2,
   STORY_FINALE_NARRATION,
+  STORYBOOK_CATALOG,
 } from '../utils/adventureBuilder';
-import { AnimatedZooAnimal, getAnimalWeight } from './AnimatedZooAnimal';
 import { HomeIcon, PlayNextIcon, SoundIcon, StarIcon } from './JungleArt';
 import { SnapBurst } from './SnapBurst';
 import { StoryIcon } from './StorybookIcons';
+import {
+  buildWordTimeline,
+  InteractiveStoryScene,
+  ReadAlongProse,
+  StorybookBookshelf,
+} from './StorybookSceneLayer';
 import { TactileButton } from './TactileButton';
 import { WHIT_ACCESSORIES, WhitAccessorySvg } from './WhitAccessories';
 import { WhitMascot } from './WhitMascot';
@@ -129,6 +136,8 @@ export const WhitAdventureTrail: React.FC = () => {
     latestUnlockedAccessory,
     setWhitAccessory,
     adventuresCompletedToday,
+    bookReadCounts,
+    selectStorybook,
     shuffleAdventure,
     launchCurrentAdventureStop,
     startNewAdventureFromFinale,
@@ -138,6 +147,12 @@ export const WhitAdventureTrail: React.FC = () => {
   const { isTablet, isTabletLandscape, width } = useResponsive();
 
   const isSpreadLayout = width >= 680;
+  const activeBook = useMemo(
+    () => getStorybookById(activeAdventure?.bookId),
+    [activeAdventure?.bookId]
+  );
+  const isTwilightBook = Boolean(activeAdventure && activeBook.mood === 'twilight');
+
   const isFinished = Boolean(
     activeAdventure && activeAdventure.currentIndex >= activeAdventure.stops.length
   );
@@ -145,16 +160,16 @@ export const WhitAdventureTrail: React.FC = () => {
     ? Math.min(activeAdventure.currentIndex, activeAdventure.stops.length)
     : 0;
 
-  // Book view state: fresh book starts on the closed clothbound Cover;
+  // Book view state: null activeAdventure shows the Bookshelf; fresh book starts on Cover;
   // returning mid-story or post-game starts open on the spread!
-  const [viewPhase, setViewPhase] = useState<'cover' | 'open'>(() =>
-    activeAdventure &&
-    (activeAdventure.completedStops.length > 0 ||
+  const [viewPhase, setViewPhase] = useState<'shelf' | 'cover' | 'open'>(() => {
+    if (!activeAdventure) return 'shelf';
+    return activeAdventure.completedStops.length > 0 ||
       activeAdventure.walkFromIndex !== null ||
-      activeAdventure.currentIndex > 0)
+      activeAdventure.currentIndex > 0
       ? 'open'
-      : 'cover'
-  );
+      : 'cover';
+  });
   const [displayedPage, setDisplayedPage] = useState<number>(() => {
     if (!activeAdventure) return 0;
     if (
@@ -172,6 +187,8 @@ export const WhitAdventureTrail: React.FC = () => {
   );
   const [isTurning, setIsTurning] = useState(false);
   const [isNarrating, setIsNarrating] = useState(false);
+  const [highlightMode, setHighlightMode] = useState<'both' | 'sub' | null>(null);
+  const [activeWordIndex, setActiveWordIndex] = useState<number | null>(null);
   const [burstTick, setBurstTick] = useState<number | null>(null);
 
   // Animations (100% useNativeDriver: true for buttery 60fps on iPad Safari WebKit)
@@ -185,10 +202,22 @@ export const WhitAdventureTrail: React.FC = () => {
   const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const narrateEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoTurnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const narrationSessionRef = useRef(0);
   const lastAdventureIdRef = useRef<string | null>(activeAdventure?.id ?? null);
   const lastProgressKeyRef = useRef<string>('');
 
+  const stopWordHighlight = useCallback(() => {
+    if (wordTimerRef.current) {
+      clearInterval(wordTimerRef.current);
+      wordTimerRef.current = null;
+    }
+    setActiveWordIndex(null);
+    setHighlightMode(null);
+  }, []);
+
   const clearPendingTimers = useCallback(() => {
+    narrationSessionRef.current += 1;
     if (swapTimerRef.current) {
       clearTimeout(swapTimerRef.current);
       swapTimerRef.current = null;
@@ -205,8 +234,9 @@ export const WhitAdventureTrail: React.FC = () => {
       clearTimeout(autoTurnTimerRef.current);
       autoTurnTimerRef.current = null;
     }
+    stopWordHighlight();
     setIsNarrating(false);
-  }, []);
+  }, [stopWordHighlight]);
 
   useEffect(() => {
     soundEngine.warmStorySprite();
@@ -218,13 +248,15 @@ export const WhitAdventureTrail: React.FC = () => {
 
   useEffect(() => {
     if (isMuted) {
+      narrationSessionRef.current += 1;
       if (narrateEndTimerRef.current) {
         clearTimeout(narrateEndTimerRef.current);
         narrateEndTimerRef.current = null;
       }
+      stopWordHighlight();
       setIsNarrating(false);
     }
-  }, [isMuted]);
+  }, [isMuted, stopWordHighlight]);
 
   const unlockedHatMeta = useMemo(() => {
     if (!latestUnlockedAccessory) return null;
@@ -235,28 +267,90 @@ export const WhitAdventureTrail: React.FC = () => {
     Boolean(unlockedHatMeta) && whitAccessory === unlockedHatMeta?.id;
 
   const playNarration = useCallback(
-    (phrases: string[], followUpWord?: string | null) => {
+    (
+      phrases: string[],
+      followUpWord?: string | null,
+      wordHighlight: 'both' | 'sub' | null = null
+    ) => {
+      narrationSessionRef.current += 1;
+      const mySession = narrationSessionRef.current;
+
       if (narrateEndTimerRef.current) {
         clearTimeout(narrateEndTimerRef.current);
         narrateEndTimerRef.current = null;
       }
+      stopWordHighlight();
       soundEngine.warmStorySprite();
-      const durMs = soundEngine.speakStorySequence(phrases, { gapSec: 0.045 });
+
+      const gapSec = 0.045;
+      const gapMs = Math.round(gapSec * 1000);
+      const durationsMs = soundEngine.getStoryPhraseDurationsMs(phrases);
+      const totalEstMs = durationsMs.reduce(
+        (sum, d, i) => sum + d + (i < durationsMs.length - 1 ? gapMs : 0),
+        0
+      );
+      const timeline = wordHighlight
+        ? buildWordTimeline(phrases, durationsMs, gapMs)
+        : [];
+
+      const beginHighlightClock = () => {
+        if (narrationSessionRef.current !== mySession) return;
+        setIsNarrating(true);
+        if (wordHighlight && timeline.length > 0) {
+          const startedAt =
+            typeof performance !== 'undefined' ? performance.now() : Date.now();
+          setHighlightMode(wordHighlight);
+          setActiveWordIndex(0);
+          let lastIdx = 0;
+
+          wordTimerRef.current = setInterval(() => {
+            if (narrationSessionRef.current !== mySession) {
+              if (wordTimerRef.current) {
+                clearInterval(wordTimerRef.current);
+                wordTimerRef.current = null;
+              }
+              return;
+            }
+            const now =
+              typeof performance !== 'undefined' ? performance.now() : Date.now();
+            const elapsed = now - startedAt;
+            let nextIdx = lastIdx;
+            for (let i = 0; i < timeline.length; i++) {
+              if (elapsed >= timeline[i].startMs) {
+                nextIdx = timeline[i].wordIndex;
+              } else {
+                break;
+              }
+            }
+            if (nextIdx !== lastIdx) {
+              lastIdx = nextIdx;
+              setActiveWordIndex(nextIdx);
+            }
+          }, 42);
+        }
+
+        const totalHighlightMs = totalEstMs + (followUpWord ? 1850 : 240);
+        narrateEndTimerRef.current = setTimeout(() => {
+          if (narrationSessionRef.current !== mySession) return;
+          narrateEndTimerRef.current = null;
+          stopWordHighlight();
+          setIsNarrating(false);
+        }, totalHighlightMs);
+      };
+
+      const durMs = soundEngine.speakStorySequence(phrases, {
+        gapSec,
+        onStart: beginHighlightClock,
+      });
       if (followUpWord) {
         soundEngine.speakWord(followUpWord, { queue: true, minGapSec: 0.18 });
       }
-      if (durMs > 0) {
-        setIsNarrating(true);
-        const totalHighlightMs = durMs + (followUpWord ? 1850 : 220);
-        narrateEndTimerRef.current = setTimeout(() => {
-          narrateEndTimerRef.current = null;
-          setIsNarrating(false);
-        }, totalHighlightMs);
-      } else {
+      if (durMs <= 0) {
+        stopWordHighlight();
         setIsNarrating(false);
       }
     },
-    []
+    [stopWordHighlight]
   );
 
   const speakCoverTitle = useCallback(
@@ -264,7 +358,7 @@ export const WhitAdventureTrail: React.FC = () => {
       if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
       const run = () => {
         if (immediate) soundEngine.unlock();
-        playNarration([title]);
+        playNarration([title], null, null);
       };
       if (immediate) {
         run();
@@ -275,7 +369,7 @@ export const WhitAdventureTrail: React.FC = () => {
     [playNarration]
   );
 
-  // Read aloud the studio ElevenLabs picture-book narration for the visible page!
+  // Read aloud the studio ElevenLabs picture-book narration with synced word highlighting!
   const speakPageCue = useCallback(
     (pageIdx: number, _isAfterFinish: boolean, immediate = false) => {
       if (!activeAdventure) return;
@@ -286,18 +380,22 @@ export const WhitAdventureTrail: React.FC = () => {
 
         if (pageIdx >= activeAdventure.stops.length) {
           const bonusCue = latestUnlockedAccessory ? 'New hat unlocked!' : null;
-          playNarration([STORY_FINALE_NARRATION], bonusCue);
+          playNarration([STORY_FINALE_NARRATION], bonusCue, 'both');
           return;
         }
 
         const stop = activeAdventure.stops[pageIdx];
         if (!stop) return;
-        const beat = getStoryPageBeat(stop.gameId, pageIdx);
+        const beat = getStoryPageBeat(
+          stop.gameId,
+          pageIdx,
+          activeAdventure.mood ?? 'day'
+        );
         const isDone = activeAdventure.completedStops.includes(pageIdx);
         if (isDone) {
-          playNarration([beat.doneLine]);
+          playNarration([beat.doneLine], null, 'sub');
         } else {
-          playNarration([beat.openerLine, beat.bodyNarration]);
+          playNarration([beat.openerLine, beat.bodyNarration], null, 'both');
         }
       };
 
@@ -313,9 +411,11 @@ export const WhitAdventureTrail: React.FC = () => {
   // Trigger a physical spine-hinged parchment page turn to any allowed page index (0..3)
   const animatePageTurn = useCallback(
     (targetPage: number, direction: 'forward' | 'backward', afterWin = false) => {
+      narrationSessionRef.current += 1;
       if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
       if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
       if (narrateEndTimerRef.current) clearTimeout(narrateEndTimerRef.current);
+      stopWordHighlight();
 
       soundEngine.unlock();
       soundEngine.stopVoice();
@@ -346,12 +446,19 @@ export const WhitAdventureTrail: React.FC = () => {
         }
       });
     },
-    [pageTurnAnim, speakPageCue]
+    [pageTurnAnim, speakPageCue, stopWordHighlight]
   );
 
-  // Sync book state when starting a new book OR returning from a completed game stop
+  // Sync book state when returning to Bookshelf, opening a fresh book, or returning from a completed game stop
   useEffect(() => {
-    if (!activeAdventure) return;
+    if (!activeAdventure) {
+      clearPendingTimers();
+      lastAdventureIdRef.current = null;
+      lastProgressKeyRef.current = 'shelf';
+      setIsTurning(false);
+      setViewPhase('shelf');
+      return;
+    }
     const progressKey = `${activeAdventure.id}:${activeAdventure.currentIndex}:${activeAdventure.walkFromIndex}`;
     if (lastProgressKeyRef.current === progressKey) return;
     lastProgressKeyRef.current = progressKey;
@@ -507,12 +614,30 @@ export const WhitAdventureTrail: React.FC = () => {
     setBurstTick(Date.now());
   };
 
-  if (!activeAdventure) {
-    return null;
-  }
+  const handleReturnToShelf = () => {
+    clearPendingTimers();
+    soundEngine.stopVoice();
+    soundEngine.playCardFlip();
+    setViewPhase('shelf');
+  };
 
-  const canShuffle =
-    !isFinished && activeAdventure.completedStops.length === 0;
+  const handleSelectBookFromShelf = (bookId: Parameters<typeof selectStorybook>[0]) => {
+    selectStorybook(bookId);
+    // If re-opening the exact same unstarted book already loaded in state, flip cleanly from shelf to cover!
+    if (activeAdventure && activeAdventure.bookId === bookId) {
+      if (activeAdventure.completedStops.length > 0 && !activeAdventure.bonusClaimed) {
+        setViewPhase('open');
+      } else {
+        setViewPhase('cover');
+        speakCoverTitle(activeAdventure.title, true);
+      }
+    }
+  };
+
+  const isShelfView = !activeAdventure || viewPhase === 'shelf';
+  const sealsEarnedCount = STORYBOOK_CATALOG.filter(
+    (b) => (bookReadCounts[b.id] ?? 0) > 0
+  ).length;
   const btnSize = isTablet ? 56 : 46;
   const sunRotate = sunSpin.interpolate({
     inputRange: [0, 1],
@@ -584,79 +709,96 @@ export const WhitAdventureTrail: React.FC = () => {
     outputRange: [1, 0.72, 0],
   });
 
-  const isViewingFinale = displayedPage >= activeAdventure.stops.length;
-  const activePageStop = !isViewingFinale
-    ? activeAdventure.stops[displayedPage]
-    : null;
+  const isViewingFinale = Boolean(
+    activeAdventure && displayedPage >= activeAdventure.stops.length
+  );
+  const activePageStop =
+    activeAdventure && !isViewingFinale
+      ? activeAdventure.stops[displayedPage]
+      : null;
   const activePageMeta = activePageStop
     ? GAMES.find((g) => g.id === activePageStop.gameId) ?? null
     : null;
-  const activePageBeat = activePageStop
-    ? getStoryPageBeat(activePageStop.gameId, displayedPage)
-    : null;
-  const isDisplayedPageDone =
-    !isViewingFinale && activeAdventure.completedStops.includes(displayedPage);
-  const isDisplayedPageCurrent =
-    !isViewingFinale && displayedPage === activeAdventure.currentIndex;
+  const activePageBeat =
+    activeAdventure && activePageStop
+      ? getStoryPageBeat(
+          activePageStop.gameId,
+          displayedPage,
+          activeAdventure.mood ?? 'day'
+        )
+      : null;
+  const isDisplayedPageDone = Boolean(
+    activeAdventure &&
+      !isViewingFinale &&
+      activeAdventure.completedStops.includes(displayedPage)
+  );
+  const isDisplayedPageCurrent = Boolean(
+    activeAdventure &&
+      !isViewingFinale &&
+      displayedPage === activeAdventure.currentIndex
+  );
 
   /** Mini interactive page bookmark dots across Pages 1-3 & The End */
-  const renderPageBookmarkBar = () => (
-    <View style={styles.bookmarkBar}>
-      {[0, 1, 2].map((idx) => {
-        const done = activeAdventure.completedStops.includes(idx);
-        const isCurrent = idx === activeAdventure.currentIndex && !isFinished;
-        const isShowing = idx === displayedPage;
-        const reachable = idx <= activeAdventure.currentIndex;
+  const renderPageBookmarkBar = () => {
+    if (!activeAdventure) return null;
+    return (
+      <View style={styles.bookmarkBar}>
+        {[0, 1, 2].map((idx) => {
+          const done = activeAdventure.completedStops.includes(idx);
+          const isCurrent = idx === activeAdventure.currentIndex && !isFinished;
+          const isShowing = idx === displayedPage;
+          const reachable = idx <= activeAdventure.currentIndex;
 
-        return (
-          <Pressable
-            key={idx}
-            onPress={() => handleTurnToPage(idx)}
-            disabled={!reachable || isShowing}
-            accessibilityRole="button"
-            accessibilityLabel={`Turn to Page ${idx + 1}`}
-            style={[
-              styles.bookmarkChip,
-              done && styles.bookmarkChipDone,
-              isCurrent && styles.bookmarkChipCurrent,
-              isShowing && styles.bookmarkChipShowing,
-              !reachable && styles.bookmarkChipLocked,
-            ]}
-          >
-            {done ? (
-              <StoryIcon name="check" size={11} color="#FFFFFF" />
-            ) : (
-              <Text
-                style={[
-                  styles.bookmarkChipNum,
-                  isShowing && styles.bookmarkChipNumShowing,
-                ]}
-              >
-                {idx + 1}
-              </Text>
-            )}
-          </Pressable>
-        );
-      })}
+          return (
+            <Pressable
+              key={idx}
+              onPress={() => handleTurnToPage(idx)}
+              disabled={!reachable || isShowing}
+              accessibilityRole="button"
+              accessibilityLabel={`Turn to Page ${idx + 1}`}
+              style={[
+                styles.bookmarkChip,
+                done && styles.bookmarkChipDone,
+                isCurrent && styles.bookmarkChipCurrent,
+                isShowing && styles.bookmarkChipShowing,
+                !reachable && styles.bookmarkChipLocked,
+              ]}
+            >
+              {done ? (
+                <StoryIcon name="check" size={11} color="#FFFFFF" />
+              ) : (
+                <Text
+                  style={[
+                    styles.bookmarkChipNum,
+                    isShowing && styles.bookmarkChipNumShowing,
+                  ]}
+                >
+                  {idx + 1}
+                </Text>
+              )}
+            </Pressable>
+          );
+        })}
 
-      {/* Connector dots + Finale Treasure bookmark */}
-      <View style={styles.bookmarkConnector} />
-      <Pressable
-        onPress={() => handleTurnToPage(3)}
-        disabled={!isFinished || isViewingFinale}
-        accessibilityRole="button"
-        accessibilityLabel="Turn to The End treasure page"
-        style={[
-          styles.bookmarkTreasureChip,
-          isFinished && styles.bookmarkTreasureReady,
-          isViewingFinale && styles.bookmarkChipShowing,
-        ]}
-      >
-        <StarIcon size={13} filled={isFinished} />
-        <Text style={styles.bookmarkTreasureText}>End</Text>
-      </Pressable>
-    </View>
-  );
+        {/* Connector dots + Finale Treasure bookmark */}
+        <View style={styles.bookmarkConnector} />
+        <Pressable
+          onPress={() => handleTurnToPage(3)}
+          disabled={!isFinished || isViewingFinale}
+          accessibilityRole="button"
+          accessibilityLabel="Turn to The End treasure page"
+          style={[
+            styles.bookmarkTreasureChip,
+            isFinished && styles.bookmarkTreasureReady,
+            isViewingFinale && styles.bookmarkChipShowing,
+          ]}
+        >
+          <StarIcon size={13} filled={isFinished} />
+          <Text style={styles.bookmarkTreasureText}>End</Text>
+        </Pressable>
+      </View>
+    );
+  };
 
   /** Tactile storybook "Read Aloud" pill button with warm golden active glow while narrating */
   const renderReadAloudPill = (compact = false) => (
@@ -688,125 +830,49 @@ export const WhitAdventureTrail: React.FC = () => {
     </Pressable>
   );
 
-  /** Seamless classic picture-book serif prose with an illuminated golden first letter (tap to read aloud!) */
+  /** Synced word-by-word Read-Along picture-book serif prose */
   const renderStoryProse = (
     mainLine: string,
     subLine: string,
     compact = false
-  ) => {
-    const firstChar = mainLine.charAt(0);
-    const restLine = mainLine.slice(1);
+  ) => (
+    <ReadAlongProse
+      mainLine={mainLine}
+      subLine={subLine}
+      isNarrating={isNarrating}
+      highlightMode={highlightMode}
+      activeWordIndex={activeWordIndex}
+      compact={compact}
+      onPress={() => speakPageCue(displayedPage, false, true)}
+    />
+  );
 
-    return (
-      <Pressable
-        onPress={() => speakPageCue(displayedPage, false, true)}
-        accessibilityRole="button"
-        accessibilityLabel="Tap story words to hear page read aloud"
-        style={[
-          styles.storyCopyBox,
-          compact && styles.storyCopyBoxCompact,
-          isNarrating && styles.storyCopyBoxNarrating,
-        ]}
-      >
-        <Text
-          style={[
-            styles.storyLeadText,
-            compact && styles.storyLeadTextCompact,
-          ]}
-        >
-          <Text
-            style={[
-              styles.inlineDropCap,
-              compact && styles.inlineDropCapCompact,
-            ]}
-          >
-            {firstChar}
-          </Text>
-          {restLine}
-        </Text>
-        <Text
-          style={[
-            styles.storyPromptText,
-            compact && styles.storyPromptTextCompact,
-          ]}
-        >
-          {subLine}
-        </Text>
-      </Pressable>
-    );
-  };
-
-  /** Illustrated Story Scene (watercolor habitat backdrop + Whit + Zoo Friend) */
+  /** Interactive "Touch the Page" Watercolor Scene (sun/moon, stars/clouds/bubbles, Whit & Friend!) */
   const renderIllustratedScene = (
     backdropKey: keyof typeof STORYBOOK_ASSETS,
     friendAnimal: ExhibitAnimalKind,
     friendName: string,
     height: number,
     compact = false
-  ) => {
-    const whitSz = compact ? 92 : isTabletLandscape ? 116 : 128;
-    const friendSz = compact ? 74 : isTabletLandscape ? 92 : 102;
-
-    return (
-      <View style={[styles.sceneFrameOuter, { height }]}>
-        <View style={styles.sceneFrameInner}>
-          <Image
-            source={STORYBOOK_ASSETS[backdropKey]}
-            style={styles.fillImgAbs}
-            resizeMode="cover"
-          />
-          <View style={styles.sceneSoftWarmth} pointerEvents="none" />
-
-          {/* Sunlit characters standing inside the watercolor habitat */}
-          <View style={styles.sceneActorsRow}>
-            <View style={styles.sceneActorWrap}>
-              <View style={styles.actorShadow} pointerEvents="none" />
-              <WhitMascot
-                mood={isDisplayedPageDone ? 'cheer' : 'wave'}
-                size={whitSz}
-                interactive
-                onPress={() => {
-                  setBurstTick(Date.now());
-                  soundEngine.playGorillaGiggle();
-                }}
-              />
-              {burstTick && (
-                <View style={styles.burstOverlay} pointerEvents="none">
-                  <SnapBurst key={burstTick} size={whitSz} />
-                </View>
-              )}
-            </View>
-
-            <Pressable
-              onPress={() => {
-                soundEngine.unlock();
-                soundEngine.playAnimalSound(friendAnimal);
-                soundEngine.speakWord(friendName);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`Tap ${friendName}`}
-              style={styles.sceneActorWrap}
-            >
-              <View style={styles.actorShadow} pointerEvents="none" />
-              <AnimatedZooAnimal
-                state="idle"
-                size={friendSz}
-                seed={displayedPage + 2}
-                weight={getAnimalWeight(friendAnimal)}
-                silentTap
-              >
-                <ZooExhibitAnimalSvg animal={friendAnimal} size={friendSz} />
-              </AnimatedZooAnimal>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    );
-  };
+  ) => (
+    <InteractiveStoryScene
+      backdropKey={backdropKey as Parameters<typeof InteractiveStoryScene>[0]['backdropKey']}
+      friendAnimal={friendAnimal}
+      friendName={friendName}
+      height={height}
+      compact={compact}
+      mood={activeAdventure?.mood ?? 'day'}
+      bookId={activeAdventure?.bookId ?? 'sunny-day'}
+      isPageDone={isDisplayedPageDone}
+      pageKey={`${activeAdventure?.id ?? 'shelf'}-${displayedPage}`}
+      whitBurstTick={burstTick}
+      onWhitBurst={() => setBurstTick(Date.now())}
+    />
+  );
 
   return (
     <View style={[styles.container, isTablet && styles.containerTablet]}>
-      {/* Top Bar: Home | Carved Storybook Title Ribbon | New Book + Audio */}
+      {/* Top Bar: Home | Carved Storybook Title Ribbon | Bookshelf + Audio */}
       <View style={[styles.topBar, isTablet && styles.topBarTablet]}>
         <TactileButton
           onPress={closeAdventureTrail}
@@ -827,33 +893,60 @@ export const WhitAdventureTrail: React.FC = () => {
           </View>
         </TactileButton>
 
-        <View style={[styles.titleBarPill, isTablet && styles.titleBarPillTablet]}>
+        <View
+          style={[
+            styles.titleBarPill,
+            isTablet && styles.titleBarPillTablet,
+            !isShelfView && isTwilightBook && styles.titleBarPillTwilight,
+          ]}
+        >
           <View style={styles.titleBarSheen} pointerEvents="none" />
           {isTablet && <View style={styles.titleBarRivetL} pointerEvents="none" />}
           {isTablet && <View style={styles.titleBarRivetR} pointerEvents="none" />}
-          {isTablet && <StoryIcon name="star" size={19} />}
+          {isTablet && (
+            <StoryIcon
+              name={!isShelfView && isTwilightBook ? 'moon' : 'star'}
+              size={19}
+              color={!isShelfView && isTwilightBook ? '#FDE178' : undefined}
+            />
+          )}
           <Text
             style={[styles.titleBarText, isTablet && styles.titleBarTextTablet]}
             numberOfLines={1}
           >
-            {isTablet ? activeAdventure.title : 'Whit’s Book'}
+            {isShelfView
+              ? isTablet
+                ? 'Whit’s Storybook Shelf'
+                : 'Storybooks'
+              : isTablet
+              ? activeAdventure.title
+              : activeBook.shortTitle}
           </Text>
-          <View style={styles.headerStarsTrack}>
-            {[0, 1, 2].map((idx) => (
-              <StarIcon
-                key={idx}
-                size={isTablet ? 18 : 14}
-                filled={activeAdventure.completedStops.includes(idx)}
-              />
-            ))}
-          </View>
+          {isShelfView ? (
+            <View style={styles.headerStarsTrack}>
+              <StarIcon size={isTablet ? 16 : 14} filled />
+              <Text style={styles.headerSealsText}>
+                {sealsEarnedCount}/{STORYBOOK_CATALOG.length}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.headerStarsTrack}>
+              {[0, 1, 2].map((idx) => (
+                <StarIcon
+                  key={idx}
+                  size={isTablet ? 18 : 14}
+                  filled={activeAdventure.completedStops.includes(idx)}
+                />
+              ))}
+            </View>
+          )}
         </View>
 
         <View style={styles.topRightRow}>
-          {canShuffle && (
+          {!isShelfView && (
             <TactileButton
-              onPress={shuffleAdventure}
-              accessibilityLabel="Pick a new storybook"
+              onPress={handleReturnToShelf}
+              accessibilityLabel="Open Whit’s Bookshelf"
             >
               <View
                 style={[
@@ -866,7 +959,7 @@ export const WhitAdventureTrail: React.FC = () => {
                   size={isTablet ? 19 : 17}
                   color={COLORS.woodDark}
                 />
-                {isTablet && <Text style={styles.shuffleBtnText}>New Book</Text>}
+                {isTablet && <Text style={styles.shuffleBtnText}>Bookshelf</Text>}
               </View>
             </TactileButton>
           )}
@@ -896,8 +989,18 @@ export const WhitAdventureTrail: React.FC = () => {
         </View>
       </View>
 
-      {/* VIEW 1: CLOSED CLOTHBOUND HARDCOVER STORYBOOK COVER */}
-      {viewPhase === 'cover' ? (
+      {/* VIEW 0: WHIT'S WOODEN STORYBOOK BOOKSHELF */}
+      {isShelfView ? (
+        <StorybookBookshelf
+          bookReadCounts={bookReadCounts}
+          activeAdventure={activeAdventure}
+          isTablet={isTablet}
+          isTabletLandscape={isTabletLandscape}
+          onSelectBook={handleSelectBookFromShelf}
+          onSurpriseMe={shuffleAdventure}
+        />
+      ) : viewPhase === 'cover' ? (
+        /* VIEW 1: CLOSED CLOTHBOUND HARDCOVER STORYBOOK COVER */
         <View style={styles.coverStage}>
           <Animated.View
             style={[
@@ -921,18 +1024,48 @@ export const WhitAdventureTrail: React.FC = () => {
               <View style={styles.pageEdgeRule} />
             </View>
 
-            {/* Tactile Clothbound Hardcover Front */}
+            {/* Tactile Clothbound Hardcover Front (themed per curated book!) */}
             <Pressable
               onPress={handleOpenBook}
               accessibilityRole="button"
               accessibilityLabel={`Open ${activeAdventure.title} storybook`}
-              style={styles.closedBookCoverShell}
+              style={[
+                styles.closedBookCoverShell,
+                {
+                  backgroundColor: activeBook.spineColor,
+                  borderColor: activeBook.spineDark,
+                },
+              ]}
             >
-              {/* Left forest-emerald cloth spine with gold embossed bands */}
-              <View style={styles.closedBookSpine} pointerEvents="none">
-                <View style={styles.spineGoldBand} />
-                <View style={styles.spineGoldBand} />
-                <View style={styles.spineGoldBand} />
+              {/* Left cloth spine with gold embossed bands */}
+              <View
+                style={[
+                  styles.closedBookSpine,
+                  {
+                    backgroundColor: activeBook.spineColor,
+                    borderRightColor: activeBook.spineDark,
+                  },
+                ]}
+                pointerEvents="none"
+              >
+                <View
+                  style={[
+                    styles.spineGoldBand,
+                    { backgroundColor: activeBook.accentColor },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.spineGoldBand,
+                    { backgroundColor: activeBook.accentColor },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.spineGoldBand,
+                    { backgroundColor: activeBook.accentColor },
+                  ]}
+                />
               </View>
 
               {/* Watercolor botanical archway cover painting */}
@@ -942,16 +1075,38 @@ export const WhitAdventureTrail: React.FC = () => {
                   style={styles.fillImgAbs}
                   resizeMode="cover"
                 />
-                <View style={styles.coverGoldInnerFrame} pointerEvents="none" />
+                {isTwilightBook && (
+                  <View style={styles.coverTwilightWash} pointerEvents="none" />
+                )}
+                <View
+                  style={[
+                    styles.coverGoldInnerFrame,
+                    { borderColor: activeBook.accentColor },
+                  ]}
+                  pointerEvents="none"
+                />
 
                 {/* Gold-Embossed Storybook Title Plaque */}
-                <View style={styles.coverTitleCartouche}>
-                  <Text style={styles.coverSeriesEyebrow}>
-                    A WHIT’S WORLD PICTURE STORY
+                <View
+                  style={[
+                    styles.coverTitleCartouche,
+                    isTwilightBook && styles.coverTitleCartoucheTwilight,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.coverSeriesEyebrow,
+                      isTwilightBook && { color: '#FDE178' },
+                    ]}
+                  >
+                    {isTwilightBook
+                      ? 'A COZY STARLIGHT BEDTIME STORY'
+                      : `A WHIT’S WORLD STORY • ${activeBook.tagline.toUpperCase()}`}
                   </Text>
                   <Text
                     style={[
                       styles.coverBookTitle,
+                      isTwilightBook && { color: '#FFF8DC' },
                       isTablet && { fontSize: 27 },
                     ]}
                     numberOfLines={2}
@@ -960,7 +1115,7 @@ export const WhitAdventureTrail: React.FC = () => {
                   </Text>
                 </View>
 
-                {/* Animated Whit standing right inside the sunlit botanical archway */}
+                {/* Animated Whit standing right inside the sunlit/moonlit botanical archway */}
                 <View style={styles.coverWhitCenter}>
                   <WhitMascot
                     mood="wave"
@@ -994,7 +1149,7 @@ export const WhitAdventureTrail: React.FC = () => {
                   </View>
                 </View>
 
-                {/* Gently Pulsing "Open Book!" Golden-Emerald Clasp CTA */}
+                {/* Gently Pulsing "Open Book!" Golden Clasp CTA */}
                 <Animated.View
                   style={[
                     styles.openBookBtnWrap,
@@ -1022,7 +1177,11 @@ export const WhitAdventureTrail: React.FC = () => {
             style={[
               styles.hardcoverBinding,
               isTabletLandscape && styles.hardcoverBindingLandscape,
-              { transform: [{ scale: bookAppearAnim }] },
+              {
+                backgroundColor: activeBook.spineColor,
+                borderColor: activeBook.spineDark,
+                transform: [{ scale: bookAppearAnim }],
+              },
             ]}
           >
             {/* Stacked paper page lips visible on BOTH left & right outer edges */}
@@ -1217,7 +1376,7 @@ export const WhitAdventureTrail: React.FC = () => {
                             <PlayNextIcon size={19} color={COLORS.woodDark} />
                           </View>
                           <Text style={styles.primaryCtaText} numberOfLines={1}>
-                            Read a New Book!
+                            Back to Bookshelf!
                           </Text>
                         </View>
                       </TactileButton>
@@ -1537,7 +1696,15 @@ export const WhitAdventureTrail: React.FC = () => {
           contentContainerStyle={styles.phoneScroll}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.phoneHardcoverBinding}>
+          <View
+            style={[
+              styles.phoneHardcoverBinding,
+              {
+                backgroundColor: activeBook.spineColor,
+                borderColor: activeBook.spineDark,
+              },
+            ]}
+          >
             <View style={styles.phoneRightPaperStack} pointerEvents="none" />
             <View
               style={styles.phoneParchmentPage}
@@ -1649,7 +1816,7 @@ export const WhitAdventureTrail: React.FC = () => {
                         <View style={styles.ctaPlayMedallion}>
                           <PlayNextIcon size={18} color={COLORS.woodDark} />
                         </View>
-                        <Text style={styles.primaryCtaText}>Read a New Book!</Text>
+                        <Text style={styles.primaryCtaText}>Back to Bookshelf!</Text>
                       </View>
                     </TactileButton>
                   </Animated.View>
@@ -1865,6 +2032,27 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     gap: 11,
     borderRadius: 26,
+  },
+  titleBarPillTwilight: {
+    backgroundColor: '#313B7A',
+    borderColor: '#1B214D',
+  },
+  headerSealsText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#6B421B',
+  },
+  coverTwilightWash: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(20, 26, 72, 0.44)',
+  },
+  coverTitleCartoucheTwilight: {
+    backgroundColor: 'rgba(26, 33, 82, 0.9)',
+    borderColor: '#F6CF62',
   },
   titleBarSheen: {
     position: 'absolute',
