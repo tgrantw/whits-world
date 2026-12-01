@@ -252,8 +252,8 @@ const GAME_STORY_SPECS: Partial<Record<GameId, RawGameStorySpec>> = {
     friendAnimal: 'penguin',
     friendName: 'Penguin',
     action: 'Whit slid across the sparkly snow to visit Penguin!',
-    promptLine: 'Help Penguin catch the glistening snowflakes!',
-    doneLine: 'Brrr-illiant! Penguin caught a frosty mountain of treats!',
+    promptLine: 'Help Penguin catch the falling fish!',
+    doneLine: 'Brrr-illiant! Penguin caught a frosty mountain of fish!',
   },
 };
 

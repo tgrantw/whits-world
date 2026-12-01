@@ -503,8 +503,8 @@ STORYBOOK_GAME_BEATS: list[tuple[str, str]] = [
         "[playfully] Whit bounced a bright soccer ball across the sunny grass! Roll the ball to Lion and kick a big goal!",
     ),
     (
-        "Whit slid across the sparkly snow to visit Penguin! Help Penguin catch the glistening snowflakes!",
-        "[playfully] Whit slid across the sparkly snow to visit Penguin! Help Penguin catch the glistening snowflakes!",
+        "Whit slid across the sparkly snow to visit Penguin! Help Penguin catch the falling fish!",
+        "[playfully] Whit slid across the sparkly snow to visit Penguin! Help Penguin catch the falling fish!",
     ),
     (
         "Whit waved to a friendly zoo pal along the trail. Let's jump in and play together!",
@@ -578,8 +578,8 @@ STORYBOOK_DONE_LINES: list[tuple[str, str]] = [
         "[excited] Goal! Whit and Lion jumped for joy!",
     ),
     (
-        "Brrr-illiant! Penguin caught a frosty mountain of treats!",
-        "[excited] Brilliant! Penguin caught a frosty mountain of treats!",
+        "Brrr-illiant! Penguin caught a frosty mountain of fish!",
+        "[excited] Brilliant! Penguin caught a frosty mountain of fish!",
     ),
     (
         "Whit cheered with a big happy smile!",
