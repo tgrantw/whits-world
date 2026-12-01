@@ -22,6 +22,11 @@ import {
   GAMES,
   PAID_GAMES_COUNT,
 } from '../theme';
+import {
+  AdventureSession,
+  buildWhitAdventure,
+  pickNextBonusSticker,
+} from '../utils/adventureBuilder';
 
 export interface ParentStats {
   totalLaunches: number;
@@ -32,6 +37,13 @@ export interface ParentStats {
 interface DailySampleRecord {
   date: string;
   used: GameId[];
+}
+
+interface AdventureMetaRecord {
+  date: string;
+  completedToday: number;
+  totalCompleted: number;
+  recentGameIds: GameId[];
 }
 
 interface AppContextValue {
@@ -47,6 +59,10 @@ interface AppContextValue {
   isPurchasing: boolean;
   activeGame: GameId | null;
   isSampleSession: boolean;
+  activeAdventure: AdventureSession | null;
+  adventureTrailVisible: boolean;
+  isAdventureStopActive: boolean;
+  adventuresCompletedToday: number;
   parentGateVisible: boolean;
   paywallVisible: boolean;
   pendingLockedGame: GameId | null;
@@ -69,6 +85,13 @@ interface AppContextValue {
   openGame: (id: GameId, isFree: boolean) => void;
   launchPendingLockedGame: () => void;
   goHome: () => void;
+  startOrResumeAdventure: () => void;
+  shuffleAdventure: () => void;
+  launchCurrentAdventureStop: () => void;
+  completeCurrentAdventureStop: () => void;
+  startNewAdventureFromFinale: () => void;
+  openAdventureBonusTreat: (gameId: GameId) => void;
+  closeAdventureTrail: () => void;
   openParentGate: (forLockedGame?: GameId | null, bypassGuard?: boolean) => void;
   closeParentGate: () => void;
   onParentGatePassed: () => void;
@@ -92,6 +115,7 @@ const DAILY_SAMPLES_KEY = 'whits_world_daily_samples_v1';
 const DEFAULT_DIFF_KEY = 'whits_world_default_diff_v1';
 const GAME_DIFFS_KEY = 'whits_world_game_diffs_v1';
 const PARENT_STATS_KEY = 'whits_world_parent_stats_v1';
+const ADVENTURE_META_KEY = 'whits_world_adventure_meta_v1';
 
 function todayStamp(): string {
   const now = new Date();
@@ -227,6 +251,30 @@ function readParentStats(): ParentStats {
   };
 }
 
+function readAdventureMeta(): AdventureMetaRecord {
+  const today = todayStamp();
+  const raw = readJsonStorage<unknown>(ADVENTURE_META_KEY, null);
+  const saved =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Partial<AdventureMetaRecord>)
+      : {};
+  const completedToday =
+    saved.date === today && typeof saved.completedToday === 'number'
+      ? saved.completedToday
+      : 0;
+  const totalCompleted =
+    typeof saved.totalCompleted === 'number' ? saved.totalCompleted : completedToday;
+  const recentGameIds = Array.isArray(saved.recentGameIds)
+    ? (saved.recentGameIds.filter((x) => typeof x === 'string') as GameId[])
+    : [];
+  return {
+    date: today,
+    completedToday,
+    totalCompleted,
+    recentGameIds,
+  };
+}
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -250,6 +298,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
   const [isSampleSession, setIsSampleSession] = useState(false);
+  const [adventureMeta, setAdventureMeta] =
+    useState<AdventureMetaRecord>(readAdventureMeta);
+  const [activeAdventure, setActiveAdventure] =
+    useState<AdventureSession | null>(null);
+  const [adventureTrailVisible, setAdventureTrailVisible] = useState(false);
+  const [isAdventureStopActive, setIsAdventureStopActive] = useState(false);
   const [dailySamples, setDailySamples] =
     useState<DailySampleRecord>(readDailySamples);
   const [defaultDifficulty, setDefaultDifficulty] =
@@ -490,6 +544,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (isFree || isUnlocked) {
         soundEngine.warmSpritesForGame(id);
         soundEngine.playPop();
+        setAdventureTrailVisible(false);
+        setIsAdventureStopActive(false);
         setIsSampleSession(false);
         setLatestUnlockedAccessory(null);
         setLatestCollectedSticker(null);
@@ -500,6 +556,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         soundEngine.warmSpritesForGame(id);
         soundEngine.playStarCollect(1);
         sampleStartedAtRef.current = Date.now();
+        setAdventureTrailVisible(false);
+        setIsAdventureStopActive(false);
         setIsSampleSession(true);
         setLatestUnlockedAccessory(null);
         setLatestCollectedSticker(null);
@@ -520,12 +578,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setPaywallVisible(false);
     setPendingLockedGame(null);
     setStatusMessage(null);
+    setAdventureTrailVisible(false);
+    setIsAdventureStopActive(false);
     setIsSampleSession(false);
     setLatestUnlockedAccessory(null);
     setLatestCollectedSticker(null);
     setActiveGame(target);
     recordGameLaunch(target);
   }, [isUnlocked, pendingLockedGame, recordGameLaunch]);
+
+  const activeAdventureRef = useRef<AdventureSession | null>(null);
+  activeAdventureRef.current = activeAdventure;
+  const collectedStickersRef = useRef<string[]>(collectedStickers);
+  collectedStickersRef.current = collectedStickers;
+  const adventureShuffleCountRef = useRef(0);
 
   const goHome = useCallback(() => {
     lastGoHomeAtRef.current = Date.now();
@@ -541,14 +607,248 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     soundEngine.stopVoice();
     soundEngine.playCardFlip();
     setIsSampleSession(false);
+    setIsAdventureStopActive(false);
+    setAdventureTrailVisible(false);
+    if (activeAdventureRef.current?.bonusClaimed) {
+      setActiveAdventure(null);
+    }
     setLatestUnlockedAccessory(null);
     setLatestCollectedSticker(null);
     setActiveGame(null);
   }, [markSampleUsedFor]);
 
+  const startOrResumeAdventure = useCallback(() => {
+    if (Date.now() - lastGoHomeAtRef.current < 450) return;
+    soundEngine.unlock();
+    soundEngine.playPop();
+
+    const cur = activeAdventureRef.current;
+    if (cur && !cur.bonusClaimed && cur.currentIndex < cur.stops.length) {
+      setActiveAdventure({ ...cur, walkFromIndex: null });
+      setIsAdventureStopActive(false);
+      setActiveGame(null);
+      setAdventureTrailVisible(true);
+      return;
+    }
+
+    const fresh = buildWhitAdventure({
+      isUnlocked,
+      canPlayFreeSample,
+      recentGameIds: adventureMeta.recentGameIds,
+      adventureIndex: adventureMeta.totalCompleted + adventureShuffleCountRef.current,
+    });
+    setActiveAdventure(fresh);
+    setIsAdventureStopActive(false);
+    setActiveGame(null);
+    setLatestUnlockedAccessory(null);
+    setLatestCollectedSticker(null);
+    setAdventureTrailVisible(true);
+  }, [
+    adventureMeta.recentGameIds,
+    adventureMeta.totalCompleted,
+    canPlayFreeSample,
+    isUnlocked,
+  ]);
+
+  const shuffleAdventure = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.playCardFlip();
+    adventureShuffleCountRef.current += 1;
+    const prevIds = activeAdventureRef.current
+      ? activeAdventureRef.current.stops.map((s) => s.gameId)
+      : adventureMeta.recentGameIds;
+    const fresh = buildWhitAdventure({
+      isUnlocked,
+      canPlayFreeSample,
+      recentGameIds: prevIds,
+      adventureIndex: adventureMeta.totalCompleted + adventureShuffleCountRef.current,
+    });
+    setActiveAdventure(fresh);
+  }, [
+    adventureMeta.recentGameIds,
+    adventureMeta.totalCompleted,
+    canPlayFreeSample,
+    isUnlocked,
+  ]);
+
+  const launchCurrentAdventureStop = useCallback(() => {
+    const cur = activeAdventureRef.current;
+    if (!cur || cur.currentIndex >= cur.stops.length) return;
+    const stop = cur.stops[cur.currentIndex];
+    const meta = GAMES.find((g) => g.id === stop.gameId);
+    if (!meta) return;
+
+    soundEngine.unlock();
+
+    // Never let a Starter Pack toddler hit a lock mid-adventure:
+    // if a planned Free Try stop was already used separately, seamlessly swap to a free round game!
+    let targetId: GameId = stop.gameId;
+    let useSample = false;
+
+    if (meta.isFree || isUnlocked) {
+      useSample = false;
+    } else if (canPlayFreeSample(stop.gameId)) {
+      useSample = true;
+    } else {
+      const usedSet = new Set(cur.stops.map((s) => s.gameId));
+      const freeFallbacks: GameId[] = [
+        'shape-sorter',
+        'color-match',
+        'color-line-match',
+        'number-count',
+        'bubble-pop',
+      ];
+      targetId =
+        freeFallbacks.find((id) => !usedSet.has(id)) ?? 'bubble-pop';
+      useSample = false;
+      const updatedStops = cur.stops.map((s, idx) =>
+        idx === cur.currentIndex
+          ? { ...s, gameId: targetId, isFreeSample: false }
+          : s
+      );
+      setActiveAdventure({ ...cur, stops: updatedStops });
+    }
+
+    soundEngine.warmSpritesForGame(targetId);
+    if (useSample) {
+      soundEngine.playStarCollect(1);
+      sampleStartedAtRef.current = Date.now();
+    } else {
+      soundEngine.playPop();
+    }
+
+    setAdventureTrailVisible(false);
+    setIsAdventureStopActive(true);
+    setIsSampleSession(useSample);
+    setLatestUnlockedAccessory(null);
+    setLatestCollectedSticker(null);
+    setActiveGame(targetId);
+    recordGameLaunch(targetId);
+  }, [canPlayFreeSample, isUnlocked, recordGameLaunch]);
+
+  const completeCurrentAdventureStop = useCallback(() => {
+    const cur = activeAdventureRef.current;
+    if (!cur) {
+      goHome();
+      return;
+    }
+
+    soundEngine.stopVoice();
+    const stopIdx = cur.currentIndex;
+    const nextCompleted = cur.completedStops.includes(stopIdx)
+      ? cur.completedStops
+      : [...cur.completedStops, stopIdx];
+    const nextIdx = stopIdx + 1;
+    const finishedAll = nextIdx >= cur.stops.length;
+
+    let bonusSticker: string | null = cur.bonusSticker;
+    if (finishedAll && !cur.bonusClaimed) {
+      soundEngine.playWin();
+      // Award Grand Finale bonus stars (+2) & a guaranteed new uncollected zoo sticker!
+      setLatestUnlockedAccessory(null);
+      setLatestCollectedSticker(null);
+      addStar(2);
+      const picked = pickNextBonusSticker(collectedStickersRef.current);
+      if (picked) {
+        bonusSticker = picked;
+        collectSticker(picked);
+      }
+
+      const today = todayStamp();
+      setAdventureMeta((prev) => {
+        const next: AdventureMetaRecord = {
+          date: today,
+          completedToday: prev.date === today ? prev.completedToday + 1 : 1,
+          totalCompleted: prev.totalCompleted + 1,
+          recentGameIds: cur.stops.map((s) => s.gameId),
+        };
+        writeJsonStorage(ADVENTURE_META_KEY, next);
+        return next;
+      });
+    } else {
+      soundEngine.playStarCollect(2);
+      setLatestUnlockedAccessory(null);
+      setLatestCollectedSticker(null);
+    }
+
+    setActiveAdventure({
+      ...cur,
+      completedStops: nextCompleted,
+      currentIndex: nextIdx,
+      walkFromIndex: stopIdx,
+      bonusClaimed: finishedAll ? true : cur.bonusClaimed,
+      bonusSticker,
+    });
+    setIsSampleSession(false);
+    setIsAdventureStopActive(false);
+    setActiveGame(null);
+    setAdventureTrailVisible(true);
+  }, [addStar, collectSticker, goHome]);
+
+  const startNewAdventureFromFinale = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.stopVoice();
+    soundEngine.playPop();
+    const prevIds = activeAdventureRef.current
+      ? activeAdventureRef.current.stops.map((s) => s.gameId)
+      : adventureMeta.recentGameIds;
+    const fresh = buildWhitAdventure({
+      isUnlocked,
+      canPlayFreeSample,
+      recentGameIds: prevIds,
+      adventureIndex: adventureMeta.totalCompleted + adventureShuffleCountRef.current,
+    });
+    setActiveAdventure(fresh);
+    setIsAdventureStopActive(false);
+    setActiveGame(null);
+    setLatestUnlockedAccessory(null);
+    setLatestCollectedSticker(null);
+    setAdventureTrailVisible(true);
+  }, [
+    adventureMeta.recentGameIds,
+    adventureMeta.totalCompleted,
+    canPlayFreeSample,
+    isUnlocked,
+  ]);
+
+  const openAdventureBonusTreat = useCallback(
+    (gameId: GameId) => {
+      soundEngine.unlock();
+      soundEngine.stopVoice();
+      soundEngine.warmSpritesForGame(gameId);
+      soundEngine.playPop();
+      setActiveAdventure(null);
+      setAdventureTrailVisible(false);
+      setIsAdventureStopActive(false);
+      setIsSampleSession(false);
+      setLatestUnlockedAccessory(null);
+      setLatestCollectedSticker(null);
+      setActiveGame(gameId);
+      recordGameLaunch(gameId);
+    },
+    [recordGameLaunch]
+  );
+
+  const closeAdventureTrail = useCallback(() => {
+    lastGoHomeAtRef.current = Date.now();
+    soundEngine.stopVoice();
+    soundEngine.playCardFlip();
+    setAdventureTrailVisible(false);
+    setIsAdventureStopActive(false);
+    if (activeAdventureRef.current?.bonusClaimed) {
+      setActiveAdventure(null);
+    }
+    setLatestUnlockedAccessory(null);
+    setLatestCollectedSticker(null);
+  }, []);
+
   // Browser / Android Back-button history sync: closes open modals or returns to Home cleanly
   const starJarRef = useRef(false);
   starJarRef.current = starJarVisible;
+  const adventureTrailRef = useRef(false);
+  adventureTrailRef.current = adventureTrailVisible;
+  const isAdventureStopRef = useRef(false);
+  isAdventureStopRef.current = isAdventureStopActive;
   const parentGateRef = useRef(false);
   parentGateRef.current = parentGateVisible;
   const paywallRef = useRef(false);
@@ -591,7 +891,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         } else if (starJarRef.current) {
           closeStarJar();
         } else if (activeGameRef.current) {
-          goHome();
+          if (isAdventureStopRef.current && activeAdventureRef.current) {
+            soundEngine.stopVoice();
+            soundEngine.playCardFlip();
+            setIsSampleSession(false);
+            setIsAdventureStopActive(false);
+            setActiveGame(null);
+            setActiveAdventure({ ...activeAdventureRef.current, walkFromIndex: null });
+            setAdventureTrailVisible(true);
+          } else {
+            goHome();
+          }
+        } else if (adventureTrailRef.current) {
+          closeAdventureTrail();
         }
       };
       window.addEventListener('popstate', onPopState);
@@ -615,13 +927,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         return true;
       }
       if (activeGameRef.current) {
+        if (isAdventureStopRef.current && activeAdventureRef.current) {
+          soundEngine.stopVoice();
+          soundEngine.playCardFlip();
+          setIsSampleSession(false);
+          setIsAdventureStopActive(false);
+          setActiveGame(null);
+          setActiveAdventure({ ...activeAdventureRef.current, walkFromIndex: null });
+          setAdventureTrailVisible(true);
+          return true;
+        }
         goHome();
+        return true;
+      }
+      if (adventureTrailRef.current) {
+        closeAdventureTrail();
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [closeParentGate, closePaywall, closeStarJar, goHome]);
+  }, [closeAdventureTrail, closeParentGate, closePaywall, closeStarJar, goHome]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -635,6 +961,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       ? '#toybox'
       : activeGame
       ? `#game=${activeGame}`
+      : adventureTrailVisible
+      ? '#adventure'
       : '';
 
     if (desiredHash) {
@@ -654,7 +982,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       window.dispatchEvent(new Event('whits-home-ready'));
     }
-  }, [activeGame, bedtimeReached, parentGateVisible, paywallVisible, starJarVisible]);
+  }, [
+    activeGame,
+    adventureTrailVisible,
+    bedtimeReached,
+    parentGateVisible,
+    paywallVisible,
+    starJarVisible,
+  ]);
 
   const handlePurchaseUnlockAll = useCallback(async () => {
     setIsPurchasing(true);
@@ -773,6 +1108,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const clearStatusMessage = useCallback(() => setStatusMessage(null), []);
 
+  const adventuresCompletedToday =
+    adventureMeta.date === todayStamp() ? adventureMeta.completedToday : 0;
+
   const contextValue = useMemo<AppContextValue>(
     () => ({
       isUnlocked,
@@ -787,6 +1125,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       isPurchasing,
       activeGame,
       isSampleSession,
+      activeAdventure,
+      adventureTrailVisible,
+      isAdventureStopActive,
+      adventuresCompletedToday,
       parentGateVisible,
       paywallVisible,
       pendingLockedGame,
@@ -809,6 +1151,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       openGame,
       launchPendingLockedGame,
       goHome,
+      startOrResumeAdventure,
+      shuffleAdventure,
+      launchCurrentAdventureStop,
+      completeCurrentAdventureStop,
+      startNewAdventureFromFinale,
+      openAdventureBonusTreat,
+      closeAdventureTrail,
       openParentGate,
       closeParentGate,
       onParentGatePassed,
@@ -837,6 +1186,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       isPurchasing,
       activeGame,
       isSampleSession,
+      activeAdventure,
+      adventureTrailVisible,
+      isAdventureStopActive,
+      adventuresCompletedToday,
       parentGateVisible,
       paywallVisible,
       pendingLockedGame,
@@ -859,6 +1212,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       openGame,
       launchPendingLockedGame,
       goHome,
+      startOrResumeAdventure,
+      shuffleAdventure,
+      launchCurrentAdventureStop,
+      completeCurrentAdventureStop,
+      startNewAdventureFromFinale,
+      openAdventureBonusTreat,
+      closeAdventureTrail,
       openParentGate,
       closeParentGate,
       onParentGatePassed,

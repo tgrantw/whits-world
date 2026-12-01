@@ -77,7 +77,7 @@ const ZooPlaygroundGame = lazyWithRetry(() =>
   import('./src/games/ZooPlaygroundGame').then((m) => ({ default: m.ZooPlaygroundGame }))
 );
 
-// Lazy-load secondary modals only when opened so initial boot parses zero modal code!
+// Lazy-load secondary modals & Whit's Guided Adventure trail only when opened
 const ParentalGateModal = lazyWithRetry(() =>
   import('./src/components/ParentalGateModal').then((m) => ({ default: m.ParentalGateModal }))
 );
@@ -89,6 +89,9 @@ const StarJarModal = lazyWithRetry(() =>
 );
 const BedtimeModal = lazyWithRetry(() =>
   import('./src/components/BedtimeModal').then((m) => ({ default: m.BedtimeModal }))
+);
+const WhitAdventureTrail = lazyWithRetry(() =>
+  import('./src/components/WhitAdventureTrail').then((m) => ({ default: m.WhitAdventureTrail }))
 );
 
 // On Web, SafeAreaProvider starts with `insets = null` and renders nothing until its
@@ -153,6 +156,7 @@ const GameLoadingFallback: React.FC<{ onGoHome: () => void }> = ({ onGoHome }) =
 const RootNavigator: React.FC = () => {
   const {
     activeGame,
+    adventureTrailVisible,
     parentGateVisible,
     paywallVisible,
     starJarVisible,
@@ -231,17 +235,19 @@ const RootNavigator: React.FC = () => {
       case 'zoo-playground':
         return <ZooPlaygroundGame />;
       default:
-        return <HomeScreen />;
+        return adventureTrailVisible ? <WhitAdventureTrail /> : <HomeScreen />;
     }
   };
+
+  const screenKey = activeGame ?? (adventureTrailVisible ? 'adventure' : 'home');
 
   const content = (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
-      <View key={activeGame ?? 'home'} style={styles.screenHost}>
+      <View key={screenKey} style={styles.screenHost}>
         <AppErrorBoundary
-          resetKey={activeGame ?? 'home'}
-          onGoHome={activeGame ? goHome : undefined}
+          resetKey={screenKey}
+          onGoHome={activeGame || adventureTrailVisible ? goHome : undefined}
         >
           <Suspense fallback={<GameLoadingFallback onGoHome={goHome} />}>
             {renderScreen()}

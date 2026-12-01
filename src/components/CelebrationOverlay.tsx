@@ -339,6 +339,27 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     onPlayAgain();
   };
 
+  const isAdventureMode = Boolean(
+    app?.isAdventureStopActive &&
+      app?.activeAdventure &&
+      app.activeAdventure.currentIndex < app.activeAdventure.stops.length
+  );
+  const adventureStopIndex = app?.activeAdventure?.currentIndex ?? 0;
+  const adventureTotalStops = app?.activeAdventure?.stops.length ?? 3;
+  const isFinalAdventureStop =
+    isAdventureMode && adventureStopIndex >= adventureTotalStops - 1;
+  const nextAdventureStopMeta = useMemo(() => {
+    if (!isAdventureMode || isFinalAdventureStop || !app?.activeAdventure) {
+      return null;
+    }
+    const nextStop = app.activeAdventure.stops[adventureStopIndex + 1];
+    return nextStop ? GAMES.find((g) => g.id === nextStop.gameId) ?? null : null;
+  }, [adventureStopIndex, app?.activeAdventure, isAdventureMode, isFinalAdventureStop]);
+
+  const handleAdventureNext = () => {
+    app?.completeCurrentAdventureStop();
+  };
+
   return (
     <Animated.View
       style={[styles.overlay, { opacity: backdropOpacity }]}
@@ -394,7 +415,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
         style={[
           styles.plaqueOuter,
           isTablet && styles.plaqueOuterTablet,
-          (isSampleComplete || unlockedHatMeta || newStickerKind) &&
+          (isSampleComplete || unlockedHatMeta || newStickerKind || isAdventureMode) &&
             (isTablet ? { maxWidth: 500 } : { maxWidth: 372 }),
           { transform: [{ scale: cardScale }] },
         ]}
@@ -424,6 +445,18 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
               <StarIcon size={sideStar} color="#FFD952" />
             </Animated.View>
           </View>
+
+          {isAdventureMode && (
+            <View style={styles.adventureBannerPill}>
+              <StoryIcon name="star" size={isTablet ? 17 : 14} />
+              <Text style={[styles.adventureBannerText, isTablet && { fontSize: 14.5 }]}>
+                {isFinalAdventureStop
+                  ? 'All 3 Adventure Stops Done!'
+                  : `Stop ${adventureStopIndex + 1} of ${adventureTotalStops} Complete!`}
+              </Text>
+              <StoryIcon name="sparkle" size={isTablet ? 16 : 13} />
+            </View>
+          )}
 
           <View style={styles.whitWrap}>
             {/* Slowly rotating sunlit celebration rays behind Whit's Victory Boogie Dance */}
@@ -519,7 +552,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
             </View>
           )}
 
-          {isSampleComplete && sampleGameMeta && (
+          {isSampleComplete && sampleGameMeta && !isAdventureMode && (
             <View style={styles.sampleCopyBox}>
               <Text style={[styles.sampleHeadline, isTablet && { fontSize: 22 }]}>
                 Loved {sampleGameMeta.title}?
@@ -530,7 +563,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
             </View>
           )}
 
-          <View style={[styles.actions, isTablet && { gap: 22, marginTop: 14 }]}>
+          <View style={[styles.actions, isTablet && { gap: 16, marginTop: 14 }]}>
             <TactileButton
               onPress={onHome}
               accessibilityLabel="Home"
@@ -550,7 +583,45 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
               </View>
             </TactileButton>
 
-            {isSampleComplete ? (
+            {isAdventureMode ? (
+              <Animated.View style={{ flex: 1, transform: [{ scale: playPulse }] }}>
+                <TactileButton
+                  onPress={handleAdventureNext}
+                  accessibilityLabel={
+                    isFinalAdventureStop
+                      ? 'Open your Adventure Treasure'
+                      : `Continue to next stop: ${nextAdventureStopMeta?.title || 'Next Game'}`
+                  }
+                >
+                  <View
+                    style={[
+                      styles.adventureNextBtn,
+                      isFinalAdventureStop && styles.adventureTreasureBtn,
+                      {
+                        height: homeBtnSize,
+                        borderRadius: isTablet ? 30 : 26,
+                      },
+                    ]}
+                  >
+                    {isFinalAdventureStop ? (
+                      <StoryIcon name="gift" size={isTablet ? 28 : 23} />
+                    ) : (
+                      <PlayNextIcon size={isTablet ? 34 : 28} color="#FFFFFF" />
+                    )}
+                    <Text
+                      style={[
+                        styles.adventureNextBtnText,
+                        isFinalAdventureStop && { color: COLORS.woodDark },
+                        isTablet && { fontSize: 20 },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {isFinalAdventureStop ? 'Get Treasure!' : 'Next Stop!'}
+                    </Text>
+                  </View>
+                </TactileButton>
+              </Animated.View>
+            ) : isSampleComplete ? (
               <Animated.View style={{ flex: 1, transform: [{ scale: playPulse }] }}>
                 <TactileButton
                   onPress={handleAskGrownUp}
@@ -822,6 +893,45 @@ const styles = StyleSheet.create({
   },
   unlockSampleBtnText: {
     fontSize: 16,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  adventureBannerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FFF3C4',
+    borderRadius: 999,
+    borderWidth: 2.5,
+    borderColor: '#DFB04F',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    marginBottom: 4,
+  },
+  adventureBannerText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  adventureNextBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    backgroundColor: COLORS.emerald,
+    borderWidth: 3.5,
+    borderColor: '#195428',
+    borderBottomWidth: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adventureTreasureBtn: {
+    backgroundColor: '#FFE066',
+    borderColor: COLORS.woodDark,
+  },
+  adventureNextBtnText: {
+    fontSize: 17,
     fontWeight: '900',
     color: '#FFFFFF',
   },

@@ -75,6 +75,8 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
     activeGame,
     isSampleSession,
     isUnlocked,
+    activeAdventure,
+    isAdventureStopActive,
     getSavedDifficulty,
     saveGameDifficulty,
   } = useApp();
@@ -102,8 +104,12 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
     ? 15
     : 18;
 
-  const showSampleBadge = isSampleSession && !isUnlocked;
+  const showAdventureBadge = Boolean(
+    isAdventureStopActive && activeAdventure && activeAdventure.currentIndex < activeAdventure.stops.length
+  );
+  const showSampleBadge = isSampleSession && !isUnlocked && !showAdventureBadge;
   const hasCenterContent =
+    showAdventureBadge ||
     showSampleBadge ||
     Boolean(centerTitle) ||
     totalSteps > 0 ||
@@ -131,7 +137,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
         </View>
       </TactileButton>
 
-      {/* Center: Single Unified Translucent Top Pill (Title / Sample Tag + Stars + Labeled Difficulty) */}
+      {/* Center: Single Unified Translucent Top Pill (Adventure / Sample Tag + Title + Stars + Labeled Difficulty) */}
       {hasCenterContent ? (
         <View
           style={[
@@ -139,6 +145,15 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             isTablet ? styles.unifiedBarTablet : styles.unifiedBarPhone,
           ]}
         >
+          {showAdventureBadge && activeAdventure && (
+            <View style={[styles.adventurePill, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+              <StoryIcon name="star" size={isTablet ? 14 : 12} />
+              <Text style={[styles.adventurePillText, isTablet && { fontSize: 12.5 }]}>
+                Stop {activeAdventure.currentIndex + 1}/{activeAdventure.stops.length}
+              </Text>
+            </View>
+          )}
+
           {showSampleBadge && (
             <View style={[styles.samplePill, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
               <StoryIcon name="gift" size={isTablet ? 14 : 12} />
@@ -319,6 +334,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 8,
     gap: 14,
+  },
+  adventurePill: {
+    backgroundColor: '#E1F6D8',
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: '#3E8A47',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  adventurePillText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: '#1E5B2A',
   },
   samplePill: {
     backgroundColor: '#FFF0B3',

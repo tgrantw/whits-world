@@ -380,9 +380,12 @@ export const HomeScreen: React.FC = () => {
     starsEarned,
     hasNewAccessory,
     bedtimeSecondsLeft,
+    activeAdventure,
+    adventuresCompletedToday,
     toggleMute,
     canPlayFreeSample,
     openGame,
+    startOrResumeAdventure,
     openParentGate,
     openStarJar,
   } = useApp();
@@ -432,9 +435,90 @@ export const HomeScreen: React.FC = () => {
       ? GAMES
       : GAMES.filter((g) => g.category === categoryFilter);
 
-  const mascotSize = isTabletLandscape ? 168 : isTablet ? 180 : 144;
-  const signW = isTabletLandscape ? 270 : isTablet ? 310 : 268;
-  const signH = isTabletLandscape ? 74 : isTablet ? 84 : 72;
+  const mascotSize = isTabletLandscape ? 148 : isTablet ? 172 : 138;
+  const signW = isTabletLandscape ? 264 : isTablet ? 304 : 264;
+  const signH = isTabletLandscape ? 70 : isTablet ? 82 : 70;
+
+  const hasPausedAdventure = Boolean(
+    activeAdventure &&
+      !activeAdventure.bonusClaimed &&
+      activeAdventure.completedStops.length > 0 &&
+      activeAdventure.currentIndex < activeAdventure.stops.length
+  );
+
+  const renderPlayWithWhitButton = () => (
+    <TactileButton
+      onPress={startOrResumeAdventure}
+      accessibilityLabel={
+        hasPausedAdventure && activeAdventure
+          ? `Continue Whit's Guided Adventure, stop ${activeAdventure.currentIndex + 1} of 3`
+          : 'Play with Whit: Guided 3-Stop Zoo Adventure'
+      }
+      style={[
+        styles.adventureBtnWrap,
+        isTabletLandscape && styles.adventureBtnWrapLandscape,
+      ]}
+    >
+      <View
+        style={[
+          styles.adventurePlaque,
+          isTablet && !isTabletLandscape && styles.adventurePlaqueTablet,
+        ]}
+      >
+        <View
+          style={[
+            styles.adventurePlayBubble,
+            isTablet && !isTabletLandscape && { width: 40, height: 40, borderRadius: 20 },
+          ]}
+        >
+          <StoryIcon
+            name="play"
+            size={isTablet && !isTabletLandscape ? 20 : 17}
+            color={COLORS.woodDark}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text
+            style={[
+              styles.adventureBtnTitle,
+              isTablet && !isTabletLandscape && { fontSize: 18 },
+            ]}
+            numberOfLines={1}
+          >
+            {hasPausedAdventure ? 'Continue Trail!' : 'Play with Whit!'}
+          </Text>
+          <Text
+            style={[
+              styles.adventureBtnSub,
+              isTablet && !isTabletLandscape && { fontSize: 12.5 },
+            ]}
+            numberOfLines={1}
+          >
+            {hasPausedAdventure && activeAdventure
+              ? `Stop ${activeAdventure.currentIndex + 1} of ${activeAdventure.stops.length} • ${activeAdventure.title}`
+              : adventuresCompletedToday > 0
+              ? `3-Stop Trail • ${adventuresCompletedToday} Done Today`
+              : '3-Stop Guided Zoo Trail'}
+          </Text>
+        </View>
+        {(!isTabletLandscape || hasPausedAdventure) && (
+          <View style={styles.adventureMiniStars}>
+            {[0, 1, 2].map((idx) => (
+              <StarIcon
+                key={idx}
+                size={isTablet && !isTabletLandscape ? 15 : 12}
+                filled={
+                  hasPausedAdventure && activeAdventure
+                    ? activeAdventure.completedStops.includes(idx)
+                    : idx === 0
+                }
+              />
+            ))}
+          </View>
+        )}
+      </View>
+    </TactileButton>
+  );
 
   const renderToyboxButton = () => (
     <TactileButton
@@ -833,7 +917,9 @@ export const HomeScreen: React.FC = () => {
               />
             </View>
 
-            <AnimatedSignpost width={signW} height={signH} fontSize={30} />
+            <AnimatedSignpost width={signW} height={signH} fontSize={29} />
+
+            {renderPlayWithWhitButton()}
 
             {renderToyboxButton()}
 
@@ -867,8 +953,8 @@ export const HomeScreen: React.FC = () => {
           <View style={[styles.hero, isTablet && { marginBottom: 14 }]}>
             <View style={styles.heroGlowWrap}>
               <Svg
-                width={isTablet ? 228 : 182}
-                height={isTablet ? 228 : 182}
+                width={isTablet ? 220 : 176}
+                height={isTablet ? 220 : 176}
                 viewBox="0 0 100 100"
                 style={styles.sunHaloSvg}
                 pointerEvents="none"
@@ -888,8 +974,9 @@ export const HomeScreen: React.FC = () => {
             <AnimatedSignpost
               width={signW}
               height={signH}
-              fontSize={isTablet ? 31 : undefined}
+              fontSize={isTablet ? 30 : undefined}
             />
+            {renderPlayWithWhitButton()}
             {renderToyboxButton()}
           </View>
 
@@ -929,8 +1016,75 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 6,
   },
-  toyboxBtnWrap: {
+  adventureBtnWrap: {
     marginTop: 10,
+    width: '100%',
+    maxWidth: 368,
+    alignSelf: 'center',
+  },
+  adventureBtnWrapLandscape: {
+    marginTop: 8,
+    maxWidth: 310,
+  },
+  adventurePlaque: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#48B356',
+    borderRadius: 24,
+    borderWidth: 3.5,
+    borderColor: '#1E5E2A',
+    borderBottomWidth: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    shadowColor: '#1E5E2A',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.24,
+    shadowRadius: 9,
+    elevation: 6,
+  },
+  adventurePlaqueTablet: {
+    borderRadius: 26,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 8,
+  },
+  adventurePlayBubble: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFE066',
+    borderWidth: 2.5,
+    borderColor: COLORS.woodDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adventureBtnTitle: {
+    fontSize: 16.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+    textShadowColor: 'rgba(20, 66, 28, 0.35)',
+    textShadowOffset: { width: 0, height: 1.5 },
+    textShadowRadius: 1,
+  },
+  adventureBtnSub: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#E9FCEB',
+    marginTop: 1,
+  },
+  adventureMiniStars: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: 'rgba(20, 66, 28, 0.26)',
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+  },
+  toyboxBtnWrap: {
+    marginTop: 9,
     alignSelf: 'center',
   },
   starPlaque: {
