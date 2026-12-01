@@ -12,10 +12,23 @@ interface AppErrorBoundaryProps {
 interface AppErrorBoundaryState {
   hasError: boolean;
   isChunkError: boolean;
+  errorHint: string;
 }
 
 const CHUNK_RELOAD_KEY = 'ww_chunk_reload_at';
 const CHUNK_RELOAD_COOLDOWN_MS = 20000;
+
+function formatErrorHint(err: unknown): string {
+  if (!err) return '';
+  const raw =
+    typeof err === 'string'
+      ? err
+      : err instanceof Error
+      ? `${err.name}: ${err.message}`
+      : String(err);
+  const compact = raw.replace(/\s+/g, ' ').trim();
+  return compact.length > 96 ? `${compact.slice(0, 93)}...` : compact;
+}
 
 export function isChunkLoadError(err: unknown): boolean {
   if (!err) return false;
@@ -25,14 +38,57 @@ export function isChunkLoadError(err: unknown): boolean {
       : err instanceof Error
       ? `${err.name} ${err.message}`
       : String(err);
-  return /Loading module|ChunkLoadError|dynamically imported module|Importing a module script failed|Failed to fetch|Load failed/i.test(
+  return /Loading module|ChunkLoadError|AsyncRequireError|did not finish registering|Requiring unknown module|Failed to load split bundle|Cannot import module|dynamically imported module|Importing a module script failed|Failed to fetch|Load failed/i.test(
     msg
   );
 }
 
+function clearCachesAndHardReload(bustCache: boolean): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  const tasks: Promise<unknown>[] = [];
+
+  if ('caches' in window && window.caches) {
+    tasks.push(
+      window.caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((k) => k.startsWith('whits-world-'))
+              .map((k) => window.caches.delete(k))
+          )
+        )
+        .catch(() => {})
+    );
+  }
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker) {
+    tasks.push(
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => (reg ? reg.update().catch(() => {}) : undefined))
+        .catch(() => {})
+    );
+  }
+
+  Promise.all(tasks).finally(() => {
+    if (bustCache) {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('_wwr', String(Date.now()));
+        window.location.replace(u.toString());
+        return;
+      } catch {
+        // Fallback to standard reload below
+      }
+    }
+    window.location.reload();
+  });
+}
+
 /**
- * Triggers at most one automatic reload within a 20-second window when a stale
- * Vercel deployment causes a lazy JS chunk 404. Returns true if reload started.
+ * Triggers at most one automatic cache-busted reload within a 20-second window when a
+ * stale deployment causes a JS bundle error. Returns true if reload started.
  */
 export function tryAutoReloadOnChunkError(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
@@ -47,7 +103,7 @@ export function tryAutoReloadOnChunkError(): boolean {
     // sessionStorage unavailable (e.g. restricted private mode) -> do not risk reload loop
     return false;
   }
-  window.location.reload();
+  clearCachesAndHardReload(true);
   return true;
 }
 
@@ -82,7 +138,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
 }
 
 /**
- * Storybook safety net: ensures no runtime or lazy-chunk error can ever unmount
+ * Storybook safety net: ensures no runtime or bundle error can ever unmount
  * the React tree into an empty green background on iPad / Android tablets.
  */
 export class AppErrorBoundary extends React.Component<
@@ -92,16 +148,20 @@ export class AppErrorBoundary extends React.Component<
   state: AppErrorBoundaryState = {
     hasError: false,
     isChunkError: false,
+    errorHint: '',
   };
 
   static getDerivedStateFromError(error: unknown): AppErrorBoundaryState {
     return {
       hasError: true,
       isChunkError: isChunkLoadError(error),
+      errorHint: formatErrorHint(error),
     };
   }
 
-  componentDidCatch(error: unknown): void {
+  componentDidCatch(error: unknown, errorInfo: React.ErrorInfo): void {
+    // Preserve clear console diagnostics for tablet Safari / Chrome remote inspection
+    console.error('[AppErrorBoundary]', error, errorInfo?.componentStack);
     if (isChunkLoadError(error)) {
       tryAutoReloadOnChunkError();
     }
@@ -109,16 +169,16 @@ export class AppErrorBoundary extends React.Component<
 
   componentDidUpdate(prevProps: AppErrorBoundaryProps): void {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false, isChunkError: false });
+      this.setState({ hasError: false, isChunkError: false, errorHint: '' });
     }
   }
 
   handleRetry = (): void => {
-    this.setState({ hasError: false, isChunkError: false });
+    this.setState({ hasError: false, isChunkError: false, errorHint: '' });
   };
 
   handleGoHome = (): void => {
-    this.setState({ hasError: false, isChunkError: false });
+    this.setState({ hasError: false, isChunkError: false, errorHint: '' });
     this.props.onGoHome?.();
   };
 
@@ -129,23 +189,7 @@ export class AppErrorBoundary extends React.Component<
       } catch {
         // Ignore storage errors
       }
-      if ('caches' in window && window.caches) {
-        window.caches
-          .keys()
-          .then((keys) =>
-            Promise.all(
-              keys
-                .filter((k) => k.startsWith('whits-world-'))
-                .map((k) => window.caches.delete(k))
-            )
-          )
-          .catch(() => {})
-          .finally(() => {
-            window.location.reload();
-          });
-        return;
-      }
-      window.location.reload();
+      clearCachesAndHardReload(true);
       return;
     }
     this.handleRetry();
@@ -192,6 +236,11 @@ export class AppErrorBoundary extends React.Component<
               <Text style={styles.btnText}>Reload App</Text>
             </Pressable>
           </View>
+          {Boolean(this.state.errorHint) && (
+            <Text style={styles.errorHint} numberOfLines={2}>
+              {this.state.errorHint}
+            </Text>
+          )}
         </View>
       </View>
     );
@@ -272,5 +321,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
     color: COLORS.woodDark,
+  },
+  errorHint: {
+    marginTop: 14,
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.inkMuted,
+    opacity: 0.55,
+    textAlign: 'center',
   },
 });

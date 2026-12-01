@@ -550,11 +550,15 @@ self.addEventListener('fetch', (event) => {
       if (anyHit && isValidAssetResponse(url.pathname, anyHit)) {
         return anyHit;
       }
-      const res = await fetch(req);
-      if (isValidAssetResponse(url.pathname, res)) {
-        ownCache.put(req, res.clone()).catch(() => {});
+      try {
+        const res = await fetch(req);
+        if (isValidAssetResponse(url.pathname, res)) {
+          ownCache.put(req, res.clone()).catch(() => {});
+        }
+        return res;
+      } catch {
+        return new Response('', { status: 503, statusText: 'Offline' });
       }
-      return res;
     })()
   );
 });

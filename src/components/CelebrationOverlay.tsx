@@ -296,6 +296,23 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     confettiPieces,
   ]);
 
+  const isAdventureMode = Boolean(
+    app?.isAdventureStopActive &&
+      app?.activeAdventure &&
+      app.activeAdventure.currentIndex < app.activeAdventure.stops.length
+  );
+  const adventureStopIndex = app?.activeAdventure?.currentIndex ?? 0;
+  const adventureTotalStops = app?.activeAdventure?.stops.length ?? 3;
+  const isFinalAdventureStop =
+    isAdventureMode && adventureStopIndex >= adventureTotalStops - 1;
+  const nextAdventureStopMeta = useMemo(() => {
+    if (!isAdventureMode || isFinalAdventureStop || !app?.activeAdventure) {
+      return null;
+    }
+    const nextStop = app.activeAdventure.stops[adventureStopIndex + 1];
+    return nextStop ? GAMES.find((g) => g.id === nextStop.gameId) ?? null : null;
+  }, [adventureStopIndex, app?.activeAdventure, isAdventureMode, isFinalAdventureStop]);
+
   if (!visible) return null;
 
   const hasBothRewards = Boolean(!isSampleComplete && unlockedHatMeta && newStickerKind);
@@ -338,23 +355,6 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     app?.clearCelebrationUnlocks();
     onPlayAgain();
   };
-
-  const isAdventureMode = Boolean(
-    app?.isAdventureStopActive &&
-      app?.activeAdventure &&
-      app.activeAdventure.currentIndex < app.activeAdventure.stops.length
-  );
-  const adventureStopIndex = app?.activeAdventure?.currentIndex ?? 0;
-  const adventureTotalStops = app?.activeAdventure?.stops.length ?? 3;
-  const isFinalAdventureStop =
-    isAdventureMode && adventureStopIndex >= adventureTotalStops - 1;
-  const nextAdventureStopMeta = useMemo(() => {
-    if (!isAdventureMode || isFinalAdventureStop || !app?.activeAdventure) {
-      return null;
-    }
-    const nextStop = app.activeAdventure.stops[adventureStopIndex + 1];
-    return nextStop ? GAMES.find((g) => g.id === nextStop.gameId) ?? null : null;
-  }, [adventureStopIndex, app?.activeAdventure, isAdventureMode, isFinalAdventureStop]);
 
   const handleAdventureNext = () => {
     app?.completeCurrentAdventureStop();
