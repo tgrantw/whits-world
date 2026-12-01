@@ -10,14 +10,13 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
-import { STORYBOOK_GAME_ICONS } from '../assets/assetMap';
+import { STORYBOOK_ASSETS, STORYBOOK_GAME_ICONS } from '../assets/assetMap';
 import { WhitMascot } from '../components/WhitMascot';
 import { StoryIcon } from '../components/StorybookIcons';
 import {
   CrownIcon,
   FullscreenIcon,
   LockIcon,
-  MiniStarJarIcon,
   SoundIcon,
   StarIcon,
   WoodenSignpostSvg,
@@ -446,67 +445,81 @@ export const HomeScreen: React.FC = () => {
       activeAdventure.currentIndex < activeAdventure.stops.length
   );
 
-  const renderPlayWithWhitButton = () => (
-    <TactileButton
-      onPress={startOrResumeAdventure}
-      accessibilityLabel={
-        hasPausedAdventure && activeAdventure
-          ? `Continue Whit's Guided Adventure, stop ${activeAdventure.currentIndex + 1} of 3`
-          : 'Play with Whit: Guided 3-Stop Zoo Adventure'
-      }
-      style={[
-        styles.adventureBtnWrap,
-        isTabletLandscape && styles.adventureBtnWrapLandscape,
-      ]}
-    >
-      <View
+  const renderPlayWithWhitButton = () => {
+    const thumbSize = isTablet && !isTabletLandscape ? 56 : 48;
+    const isPortraitTablet = isTablet && !isTabletLandscape;
+
+    return (
+      <TactileButton
+        onPress={startOrResumeAdventure}
+        accessibilityLabel={
+          hasPausedAdventure && activeAdventure
+            ? `Continue Whit's Guided Adventure, stop ${activeAdventure.currentIndex + 1} of 3`
+            : 'Play with Whit: Guided 3-Stop Zoo Adventure'
+        }
         style={[
-          styles.adventurePlaque,
-          isTablet && !isTabletLandscape && styles.adventurePlaqueTablet,
+          styles.adventureBtnWrap,
+          isTabletLandscape && styles.adventureBtnWrapLandscape,
+          isPortraitTablet && styles.heroPlaqueWrapTablet,
         ]}
       >
         <View
           style={[
-            styles.adventurePlayBubble,
-            isTablet && !isTabletLandscape && { width: 40, height: 40, borderRadius: 20 },
+            styles.adventurePlaque,
+            isPortraitTablet && styles.adventurePlaqueTablet,
           ]}
         >
-          <StoryIcon
-            name="play"
-            size={isTablet && !isTabletLandscape ? 20 : 17}
-            color={COLORS.woodDark}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text
+          {/* Warm sunlit top glaze highlight */}
+          <View style={styles.adventurePlaqueSheen} pointerEvents="none" />
+
+          {/* Framed watercolor adventure signpost & compass window */}
+          <View
             style={[
-              styles.adventureBtnTitle,
-              isTablet && !isTabletLandscape && { fontSize: 18 },
+              styles.heroArtFrame,
+              styles.adventureArtFrame,
+              { width: thumbSize, height: thumbSize },
             ]}
-            numberOfLines={1}
           >
-            {hasPausedAdventure ? 'Continue Trail!' : 'Play with Whit!'}
-          </Text>
-          <Text
-            style={[
-              styles.adventureBtnSub,
-              isTablet && !isTabletLandscape && { fontSize: 12.5 },
-            ]}
-            numberOfLines={1}
-          >
-            {hasPausedAdventure && activeAdventure
-              ? `Stop ${activeAdventure.currentIndex + 1} of ${activeAdventure.stops.length} • ${activeAdventure.title}`
-              : adventuresCompletedToday > 0
-              ? `3-Stop Trail • ${adventuresCompletedToday} Done Today`
-              : '3-Stop Guided Zoo Trail'}
-          </Text>
-        </View>
-        {(!isTabletLandscape || hasPausedAdventure) && (
+            <Image
+              source={STORYBOOK_ASSETS.iconPlayWhit}
+              style={styles.heroArtImg}
+              resizeMode="cover"
+            />
+            <View style={styles.adventurePlayCorner}>
+              <StoryIcon name="play" size={10} color={COLORS.woodDark} />
+            </View>
+          </View>
+
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              style={[
+                styles.adventureBtnTitle,
+                isPortraitTablet && { fontSize: 18.5 },
+              ]}
+              numberOfLines={1}
+            >
+              {hasPausedAdventure ? 'Continue Trail!' : 'Play with Whit!'}
+            </Text>
+            <Text
+              style={[
+                styles.adventureBtnSub,
+                isPortraitTablet && { fontSize: 12.5 },
+              ]}
+              numberOfLines={1}
+            >
+              {hasPausedAdventure && activeAdventure
+                ? `Stop ${activeAdventure.currentIndex + 1} of ${activeAdventure.stops.length}`
+                : adventuresCompletedToday > 0
+                ? `${adventuresCompletedToday} Trail Done Today`
+                : '3-Stop Zoo Trail'}
+            </Text>
+          </View>
+
           <View style={styles.adventureMiniStars}>
             {[0, 1, 2].map((idx) => (
               <StarIcon
                 key={idx}
-                size={isTablet && !isTabletLandscape ? 15 : 12}
+                size={isPortraitTablet ? 14 : 12}
                 filled={
                   hasPausedAdventure && activeAdventure
                     ? activeAdventure.completedStops.includes(idx)
@@ -515,52 +528,89 @@ export const HomeScreen: React.FC = () => {
               />
             ))}
           </View>
-        )}
-      </View>
-    </TactileButton>
-  );
+        </View>
+      </TactileButton>
+    );
+  };
 
-  const renderToyboxButton = () => (
-    <TactileButton
-      onPress={openStarJar}
-      accessibilityLabel={`Open Whit's Toybox (${starsEarned} stars)`}
-      style={styles.toyboxBtnWrap}
-    >
-      <View
+  const renderToyboxButton = () => {
+    const thumbSize = isTablet && !isTabletLandscape ? 56 : 48;
+    const isPortraitTablet = isTablet && !isTabletLandscape;
+
+    return (
+      <TactileButton
+        onPress={openStarJar}
+        accessibilityLabel={`Open Whit's Toybox (${starsEarned} stars)`}
         style={[
-          styles.starPlaque,
-          isTablet && styles.starPlaqueTablet,
-          hasNewAccessory && styles.starPlaqueGiftGlow,
+          styles.toyboxBtnWrap,
+          isTabletLandscape && styles.adventureBtnWrapLandscape,
+          isPortraitTablet && styles.heroPlaqueWrapTablet,
         ]}
       >
-        <MiniStarJarIcon
-          starsEarned={starsEarned}
-          size={isTablet ? 34 : 28}
-        />
-        <Text
+        <View
           style={[
-            styles.toyboxBtnLabel,
-            isTablet && { fontSize: 17 },
+            styles.starPlaque,
+            isPortraitTablet && styles.starPlaqueTablet,
+            hasNewAccessory && styles.starPlaqueGiftGlow,
           ]}
-          numberOfLines={1}
         >
-          Whit’s Toybox
-        </Text>
-        <View style={styles.toyboxStarChip}>
-          <StarIcon size={isTablet ? 16 : 14} filled />
-          <Text
+          {/* Warm cream sunlit bevel glaze */}
+          <View style={styles.toyboxPlaqueSheen} pointerEvents="none" />
+
+          {/* Framed watercolor open wooden treasure chest window */}
+          <View
             style={[
-              styles.starCountText,
-              isTablet && { fontSize: 17 },
+              styles.heroArtFrame,
+              styles.toyboxArtFrame,
+              { width: thumbSize, height: thumbSize },
             ]}
           >
-            {starsEarned}
-          </Text>
+            <Image
+              source={STORYBOOK_ASSETS.iconToybox}
+              style={styles.heroArtImg}
+              resizeMode="cover"
+            />
+          </View>
+
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              style={[
+                styles.toyboxBtnLabel,
+                isPortraitTablet && { fontSize: 18 },
+              ]}
+              numberOfLines={1}
+            >
+              Whit’s Toybox
+            </Text>
+            <Text
+              style={[
+                styles.toyboxBtnSub,
+                hasNewAccessory && styles.toyboxBtnSubNew,
+                isPortraitTablet && { fontSize: 12.5 },
+              ]}
+              numberOfLines={1}
+            >
+              {hasNewAccessory ? 'New Hat Ready!' : 'Hats & Stickers'}
+            </Text>
+          </View>
+
+          <View style={styles.toyboxStarChip}>
+            <StarIcon size={isPortraitTablet ? 17 : 15} filled />
+            <Text
+              style={[
+                styles.starCountText,
+                isPortraitTablet && { fontSize: 16.5 },
+              ]}
+            >
+              {starsEarned}
+            </Text>
+          </View>
+
+          {hasNewAccessory && <View style={styles.newGiftDot} />}
         </View>
-        {hasNewAccessory && <View style={styles.newGiftDot} />}
-      </View>
-    </TactileButton>
-  );
+      </TactileButton>
+    );
+  };
 
   const renderCategoryTabs = () => (
     <View style={[styles.catBarWrap, isTablet && { marginBottom: 12 }]}>
@@ -1024,37 +1074,77 @@ const styles = StyleSheet.create({
   },
   adventureBtnWrapLandscape: {
     marginTop: 8,
+    width: '100%',
     maxWidth: 310,
+  },
+  heroPlaqueWrapTablet: {
+    maxWidth: 410,
   },
   adventurePlaque: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#48B356',
+    backgroundColor: '#3A9A4E',
     borderRadius: 24,
     borderWidth: 3.5,
-    borderColor: '#1E5E2A',
-    borderBottomWidth: 7,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    shadowColor: '#1E5E2A',
+    borderColor: '#1E5229',
+    borderBottomWidth: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    position: 'relative',
+    shadowColor: '#184721',
     shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.24,
-    shadowRadius: 9,
-    elevation: 6,
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 7,
   },
   adventurePlaqueTablet: {
     borderRadius: 26,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderBottomWidth: 9,
+    gap: 12,
   },
-  adventurePlayBubble: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFE066',
+  adventurePlaqueSheen: {
+    position: 'absolute',
+    top: 3,
+    left: 14,
+    right: 14,
+    height: 11,
+    borderRadius: 999,
+    backgroundColor: 'rgba(235, 255, 224, 0.24)',
+  },
+  heroArtFrame: {
+    borderRadius: 15,
     borderWidth: 2.5,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#FFF9EC',
+    shadowColor: '#3A2310',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  adventureArtFrame: {
+    borderColor: '#FFE078',
+  },
+  toyboxArtFrame: {
+    borderColor: '#A96B2C',
+  },
+  heroArtImg: {
+    width: '100%',
+    height: '100%',
+  },
+  adventurePlayCorner: {
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFE26A',
+    borderWidth: 2,
     borderColor: COLORS.woodDark,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1062,87 +1152,112 @@ const styles = StyleSheet.create({
   adventureBtnTitle: {
     fontSize: 16.5,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: '#FFFDF5',
     letterSpacing: 0.2,
-    textShadowColor: 'rgba(20, 66, 28, 0.35)',
+    textShadowColor: 'rgba(18, 58, 25, 0.42)',
     textShadowOffset: { width: 0, height: 1.5 },
-    textShadowRadius: 1,
+    textShadowRadius: 1.5,
   },
   adventureBtnSub: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: '#E9FCEB',
+    color: '#E8FCEB',
     marginTop: 1,
+    flexShrink: 1,
   },
   adventureMiniStars: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    backgroundColor: 'rgba(20, 66, 28, 0.26)',
+    backgroundColor: '#FFF9DF',
     borderRadius: 999,
+    borderWidth: 2,
+    borderColor: '#1E5229',
+    borderBottomWidth: 3.5,
     paddingHorizontal: 7,
     paddingVertical: 4,
   },
   toyboxBtnWrap: {
     marginTop: 9,
+    width: '100%',
+    maxWidth: 368,
     alignSelf: 'center',
   },
   starPlaque: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.woodPale,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 3,
-    borderColor: COLORS.woodBorder,
-    borderBottomWidth: 6,
+    gap: 10,
+    backgroundColor: '#F3D8A4',
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    borderRadius: 24,
+    borderWidth: 3.5,
+    borderColor: '#6D431D',
+    borderBottomWidth: 8,
+    position: 'relative',
     shadowColor: '#3D220D',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 5,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 6,
   },
   starPlaqueTablet: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 26,
+    borderBottomWidth: 9,
+    gap: 12,
+  },
+  toyboxPlaqueSheen: {
+    position: 'absolute',
+    top: 3,
+    left: 14,
+    right: 14,
+    height: 11,
     borderRadius: 999,
-    borderWidth: 3.5,
-    borderBottomWidth: 7,
-    gap: 10,
+    backgroundColor: 'rgba(255, 252, 238, 0.45)',
   },
   starPlaqueGiftGlow: {
-    borderColor: COLORS.sunGold,
-    backgroundColor: '#FFF5CC',
+    borderColor: '#C48116',
+    backgroundColor: '#FFEBA8',
   },
   toyboxBtnLabel: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '900',
     color: COLORS.woodDark,
     letterSpacing: 0.2,
+  },
+  toyboxBtnSub: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#885420',
+    marginTop: 1,
+  },
+  toyboxBtnSubNew: {
+    color: '#B85A0E',
+    fontWeight: '900',
   },
   toyboxStarChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFF8DE',
-    borderWidth: 2,
-    borderColor: '#E8B84B',
+    backgroundColor: '#FFF9DF',
+    borderWidth: 2.5,
+    borderColor: '#D6972A',
+    borderBottomWidth: 4,
     borderRadius: 999,
     paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
   newGiftDot: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    top: -4,
+    right: -4,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
     backgroundColor: '#F4C542',
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: '#FFFFFF',
   },
   starCountText: {

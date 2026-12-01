@@ -33,6 +33,10 @@ export const STORYBOOK_ASSETS = {
   bgSanctuary: require('../../assets/images/bg-sanctuary.jpg') as ImageSourcePropType,
   bgArctic: require('../../assets/images/bg-arctic.jpg') as ImageSourcePropType,
   bgFarm: require('../../assets/images/bg-farm.jpg') as ImageSourcePropType,
+  bgAdventureMap: require('../../assets/images/bg-adventure-map.jpg') as ImageSourcePropType,
+  bgToyboxNook: require('../../assets/images/bg-toybox-nook.jpg') as ImageSourcePropType,
+  iconPlayWhit: require('../../assets/images/icon-play-whit.jpg') as ImageSourcePropType,
+  iconToybox: require('../../assets/images/icon-toybox.jpg') as ImageSourcePropType,
   peekabooBush: require('../../assets/images/peekaboo-bush-card.jpg') as ImageSourcePropType,
 };
 
