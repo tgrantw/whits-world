@@ -172,14 +172,34 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             </View>
           ) : null}
 
-          {/* Star Progress */}
-          {totalSteps > 0 && (
-            <View style={[styles.starsRow, isTablet && { gap: 5 }]}>
-              {Array.from({ length: totalSteps }, (_, i) => (
-                <StarIcon key={i} size={starSize} filled={i < completedSteps} />
-              ))}
-            </View>
-          )}
+          {/* Star Progress (compact counter pill for long 6–14 step rounds on phone) */}
+          {totalSteps > 0 &&
+            (totalSteps > (isTablet ? 7 : 5) ? (
+              <View style={[styles.starCompactPill, isTablet && styles.starCompactPillTablet]}>
+                <StarIcon size={isTablet ? 19 : 16} filled />
+                <Text style={[styles.starCompactText, isTablet && styles.starCompactTextTablet]}>
+                  {Math.min(completedSteps, totalSteps)} / {totalSteps}
+                </Text>
+                <View style={[styles.starCompactTrack, isTablet && { width: 52 }]}>
+                  <View
+                    style={[
+                      styles.starCompactFill,
+                      {
+                        width: `${Math.round(
+                          (Math.min(completedSteps, totalSteps) / Math.max(1, totalSteps)) * 100
+                        )}%`,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ) : (
+              <View style={[styles.starsRow, isTablet && { gap: 5 }]}>
+                {Array.from({ length: totalSteps }, (_, i) => (
+                  <StarIcon key={i} size={starSize} filled={i < completedSteps} />
+                ))}
+              </View>
+            ))}
 
         {difficulty !== undefined && onDifficultyChange && (
           <View style={[styles.diffGroup, isTablet && { gap: 7 }]}>
@@ -371,6 +391,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+  },
+  starCompactPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFF5D1',
+    borderRadius: 999,
+    borderWidth: 1.8,
+    borderColor: '#D49A28',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  starCompactPillTablet: {
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+  },
+  starCompactText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  starCompactTextTablet: {
+    fontSize: 14,
+  },
+  starCompactTrack: {
+    width: 38,
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(140, 91, 50, 0.18)',
+    overflow: 'hidden',
+  },
+  starCompactFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#F4B936',
   },
   diffGroup: {
     flexDirection: 'row',

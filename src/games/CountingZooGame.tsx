@@ -384,28 +384,27 @@ export const CountingZooGame: React.FC = () => {
       clearPromptTimer();
       soundEngine.unlock();
 
-      setCountedOrder((prev) => {
-        const existingPos = prev.indexOf(idx);
-        if (existingPos !== -1) {
-          const numVal = existingPos + 1;
-          soundEngine.playNote(COUNT_NOTES[(numVal - 1) % COUNT_NOTES.length]);
-          soundEngine.speakWord(NUMBER_WORDS[numVal] || String(numVal));
-          return prev;
-        }
-        const next = [...prev, idx];
-        const numVal = next.length;
+      const existingPos = countedOrder.indexOf(idx);
+      if (existingPos !== -1) {
+        const numVal = existingPos + 1;
         soundEngine.playNote(COUNT_NOTES[(numVal - 1) % COUNT_NOTES.length]);
-        if (numVal === round.count) {
-          soundEngine.speakWord(`${NUMBER_WORDS[numVal]}! Tap number ${numVal}!`);
-          setFeedbackText(`${numVal} ${animalLabel}! Tap ${numVal}!`);
-        } else {
-          soundEngine.speakWord(NUMBER_WORDS[numVal] || String(numVal));
-          setFeedbackText(`${NUMBER_WORDS[numVal]}!`);
-        }
-        return next;
-      });
+        soundEngine.speakWord(NUMBER_WORDS[numVal] || String(numVal));
+        return;
+      }
+
+      const next = [...countedOrder, idx];
+      const numVal = next.length;
+      setCountedOrder(next);
+      soundEngine.playNote(COUNT_NOTES[(numVal - 1) % COUNT_NOTES.length]);
+      if (numVal === round.count) {
+        soundEngine.speakWord(`${NUMBER_WORDS[numVal]}! Tap number ${numVal}!`);
+        setFeedbackText(`${numVal} ${animalLabel}! Tap ${numVal}!`);
+      } else {
+        soundEngine.speakWord(NUMBER_WORDS[numVal] || String(numVal));
+        setFeedbackText(`${NUMBER_WORDS[numVal]}!`);
+      }
     },
-    [animalLabel, clearPromptTimer, round.count, won]
+    [animalLabel, clearPromptTimer, countedOrder, round.count, won]
   );
 
   const handleChooseNumber = useCallback(
@@ -584,7 +583,7 @@ export const CountingZooGame: React.FC = () => {
         </View>
 
         {/* Big Numeral Cards Dock */}
-        <View style={[styles.numbersRow, isTablet && { gap: 18 }]}>
+        <View style={[styles.numbersRow, isTablet ? { gap: 18 } : choiceCount >= 4 ? { gap: 7 } : null]}>
           {round.choices.map((num, idx) => (
             <NumberChoiceTile
               key={`${round.count}-${num}`}
@@ -593,7 +592,7 @@ export const CountingZooGame: React.FC = () => {
               width={tileW}
               height={tileH}
               showDots={difficulty <= 2}
-              hintGlow={(misses >= 2 || allCounted) && num === round.count}
+              hintGlow={(misses >= 2 || (allCounted && difficulty <= 2)) && num === round.count}
               wiggleTick={wiggleMap[num] || 0}
               celebrating={celebratingNum === num}
               onChoose={() => handleChooseNumber(num)}

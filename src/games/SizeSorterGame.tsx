@@ -78,8 +78,8 @@ const PARADE_SETS: ParadeRound[] = [
   {
     backdrop: STORYBOOK_ASSETS.bgSavanna,
     animals: [
-      { tier: 'tiny', animal: 'clownfish', svgSize: 48, podiumHeight: 24, dots: 1 },
-      { tier: 'small', animal: 'panda', svgSize: 66, podiumHeight: 38, dots: 2 },
+      { tier: 'tiny', animal: 'frog', svgSize: 48, podiumHeight: 24, dots: 1 },
+      { tier: 'small', animal: 'toucan', svgSize: 66, podiumHeight: 38, dots: 2 },
       { tier: 'medium', animal: 'zebra', svgSize: 86, podiumHeight: 54, dots: 3 },
       { tier: 'big', animal: 'giraffe', svgSize: 108, podiumHeight: 72, dots: 4 },
     ],
@@ -144,8 +144,8 @@ function weightForSizeTier(tier: SizeTier): ZooAnimalWeight {
 
 /**
  * Zoo Parade (Paid Tier):
- * Stepped wooden parade podiums sit naturally in the full-bleed jungle meadow
- * with weight-appropriate animal breathing, clean drag lift, celebrate hops & Med (2) default.
+ * Stepped wooden parade podiums with scaled size-ring target medallions so toddlers
+ * genuinely compare Tiny -> Small -> Medium -> Big across 5 authentic watercolor habitats!
  */
 export const SizeSorterGame: React.FC = () => {
   const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
@@ -168,6 +168,23 @@ export const SizeSorterGame: React.FC = () => {
   const [won, setWon] = useState(false);
 
   const slotRefs = useRef<Record<string, MeasurableNode>>({});
+  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  const clearTrackedTimers = useCallback(() => {
+    timersRef.current.forEach((t) => clearTimeout(t));
+    timersRef.current.clear();
+  }, []);
+
+  const scheduleTracked = useCallback((fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      timersRef.current.delete(t);
+      fn();
+    }, ms);
+    timersRef.current.add(t);
+    return t;
+  }, []);
+
+  useEffect(() => () => clearTrackedTimers(), [clearTrackedTimers]);
 
   const currentRound = getActiveRound(setIdx);
   const currentSet = getActiveSet(setIdx, difficulty);
@@ -188,6 +205,7 @@ export const SizeSorterGame: React.FC = () => {
 
   const loadSet = useCallback(
     (idx: number, nextDiff: Difficulty = difficulty) => {
+      clearTrackedTimers();
       const nextSet = getActiveSet(idx, nextDiff);
       setSetIdx(idx);
       setPlaced([]);
@@ -200,7 +218,7 @@ export const SizeSorterGame: React.FC = () => {
       setHintTier(null);
       setWon(false);
     },
-    [difficulty]
+    [clearTrackedTimers, difficulty]
   );
 
   const handleDifficultyChange = useCallback(
@@ -217,7 +235,7 @@ export const SizeSorterGame: React.FC = () => {
         soundEngine.playWin();
         addStar(1);
         setWon(true);
-      }, 780);
+      }, 1450);
       return () => clearTimeout(t);
     }
   }, [allPlaced, addStar]);
@@ -239,12 +257,12 @@ export const SizeSorterGame: React.FC = () => {
       setHoveredTier(null);
       setPlaced((prev) => (prev.includes(tier) ? prev : [...prev, tier]));
       setJustPlacedTier(tier);
-      setTimeout(() => {
+      scheduleTracked(() => {
         setJustPlacedTier((prev) => (prev === tier ? null : prev));
       }, 950);
       setBurstMap((prev) => ({ ...prev, [tier]: Date.now() }));
     },
-    [currentSet, collectSticker]
+    [currentSet, collectSticker, scheduleTracked]
   );
 
   const handleDragMove = useCallback(
@@ -289,13 +307,26 @@ export const SizeSorterGame: React.FC = () => {
     [hitPadding, placeTier]
   );
 
-  const handleAnimalTap = useCallback((tier: SizeTier) => {
-    setSelectedTier((prev) => (prev === tier ? null : tier));
-    setHintTier(tier);
-    setTimeout(() => {
-      setHintTier((prev) => (prev === tier ? null : prev));
-    }, 1100);
-  }, []);
+  const handleAnimalTap = useCallback(
+    (tier: SizeTier) => {
+      soundEngine.unlock();
+      const slot = currentSet.find((s) => s.tier === tier);
+      if (slot) {
+        soundEngine.playAnimalSound(slot.animal);
+        soundEngine.speakWord(
+          `${TIER_LABELS[tier]} ${getAnimalDisplayName(slot.animal)}!`
+        );
+      }
+      setSelectedTier((prev) => (prev === tier ? null : tier));
+      if (difficulty <= 2) {
+        setHintTier(tier);
+        scheduleTracked(() => {
+          setHintTier((prev) => (prev === tier ? null : prev));
+        }, 1100);
+      }
+    },
+    [currentSet, difficulty, scheduleTracked]
+  );
 
   const handlePodiumTap = useCallback(
     (tier: SizeTier) => {
@@ -304,13 +335,14 @@ export const SizeSorterGame: React.FC = () => {
         placeTier(tier);
       } else if (selectedTier) {
         soundEngine.playGentleBounce();
-        setHintTier(selectedTier);
-        setTimeout(() => {
-          setHintTier((prev) => (prev === selectedTier ? null : prev));
+        const target = selectedTier;
+        setHintTier(target);
+        scheduleTracked(() => {
+          setHintTier((prev) => (prev === target ? null : prev));
         }, 900);
       }
     },
-    [placed, selectedTier, placeTier]
+    [placed, selectedTier, placeTier, scheduleTracked]
   );
 
   return (
@@ -340,16 +372,17 @@ export const SizeSorterGame: React.FC = () => {
             : null,
         ]}
       >
-        {/* Open-air Stepped Wooden Parade Podiums (NO boxy picture frame!) */}
+        {/* Open-air Stepped Wooden Parade Podiums (true size comparison medallions!) */}
         <View style={[styles.podiumsRow, isTablet && { gap: isFour ? 14 : 22 }]}>
           {currentSet.map((slot, idx) => {
             const isPlaced = placed.includes(slot.tier);
             const isGlow =
               hoveredTier === slot.tier ||
               hintTier === slot.tier ||
-              selectedTier === slot.tier;
+              (selectedTier === slot.tier && difficulty <= 2);
             const animalPx = Math.round(slot.svgSize * sizeMult);
             const podH = Math.round(slot.podiumHeight * sizeMult);
+            const ringPx = Math.max(36, Math.round(animalPx * 0.78));
             const podiumWeight = weightForSizeTier(slot.tier);
 
             const podiumTap = makeInstantTapProps(() => {
@@ -401,14 +434,33 @@ export const SizeSorterGame: React.FC = () => {
                         />
                       </AnimatedZooAnimal>
                     ) : (
-                      <AnimatedZooAnimal state="static" size={animalPx}>
-                        <ZooExhibitAnimalSvg
-                          animal={slot.animal}
-                          size={animalPx}
-                          silhouette
-                          highlighted={isGlow}
+                      <View
+                        style={{
+                          width: ringPx,
+                          height: ringPx,
+                          borderRadius: ringPx / 2,
+                          borderWidth: 3,
+                          borderStyle: 'dashed',
+                          borderColor: isGlow ? '#D99416' : 'rgba(92, 62, 34, 0.45)',
+                          backgroundColor: isGlow
+                            ? 'rgba(255, 244, 184, 0.72)'
+                            : 'rgba(255, 250, 236, 0.52)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginBottom: 4,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: Math.round(ringPx * 0.46),
+                            height: Math.round(ringPx * 0.46),
+                            borderRadius: Math.round(ringPx * 0.23),
+                            backgroundColor: isGlow
+                              ? 'rgba(244, 197, 66, 0.55)'
+                              : 'rgba(181, 134, 72, 0.25)',
+                          }}
                         />
-                      </AnimatedZooAnimal>
+                      </View>
                     )}
                     {burstMap[slot.tier] && (
                       <SnapBurst key={burstMap[slot.tier]} size={isTablet ? 120 : 96} />

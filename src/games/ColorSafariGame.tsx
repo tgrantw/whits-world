@@ -33,6 +33,7 @@ interface ColorEntry {
   borderHex: string;
   itemName: string;
   noteFreq: number;
+  stickerAnimal: string;
 }
 
 const COLOR_POOL: ColorEntry[] = [
@@ -44,6 +45,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#A60F0F',
     itemName: 'Apple',
     noteFreq: 261.63,
+    stickerAnimal: 'flamingo',
   },
   {
     id: 'blue',
@@ -53,6 +55,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#0C4F9E',
     itemName: 'Balloon',
     noteFreq: 392.0,
+    stickerAnimal: 'whale',
   },
   {
     id: 'yellow',
@@ -62,6 +65,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#B89400',
     itemName: 'Sun',
     noteFreq: 329.63,
+    stickerAnimal: 'lion',
   },
   {
     id: 'green',
@@ -71,6 +75,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#126E22',
     itemName: 'Leaf',
     noteFreq: 349.23,
+    stickerAnimal: 'frog',
   },
   {
     id: 'orange',
@@ -80,6 +85,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#BA5500',
     itemName: 'Orange',
     noteFreq: 293.66,
+    stickerAnimal: 'tiger',
   },
   {
     id: 'purple',
@@ -89,6 +95,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#51149C',
     itemName: 'Grapes',
     noteFreq: 440.0,
+    stickerAnimal: 'octopus',
   },
   {
     id: 'pink',
@@ -98,6 +105,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#B8216B',
     itemName: 'Flower',
     noteFreq: 493.88,
+    stickerAnimal: 'pig',
   },
   {
     id: 'brown',
@@ -107,6 +115,7 @@ const COLOR_POOL: ColorEntry[] = [
     borderHex: '#4A250C',
     itemName: 'Bear',
     noteFreq: 523.25,
+    stickerAnimal: 'monkey',
   },
 ];
 
@@ -374,7 +383,7 @@ const ColorChoiceCard: React.FC<{
  * - Instant 0ms tablet touch via makeInstantTapProps
  */
 export const ColorSafariGame: React.FC = () => {
-  const { addStar, goHome, getSavedDifficulty } = useApp();
+  const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
   const { isTablet, isTabletLandscape } = useResponsive();
 
   const [difficulty, setDifficulty] = useState<Difficulty>(() =>
@@ -470,6 +479,7 @@ export const ColorSafariGame: React.FC = () => {
         lockRef.current = true;
         soundEngine.playMatch();
         soundEngine.speakWord(`Yes! ${chosen.name}!`);
+        collectSticker(chosen.stickerAnimal);
         setCelebratingId(chosen.id);
         setMascotMood('cheer');
         setFeedbackText(`Yes! ${chosen.name}!`);
@@ -502,7 +512,7 @@ export const ColorSafariGame: React.FC = () => {
         setFeedbackText(`That's ${chosen.name}! Try ${round.target.name}!`);
       }
     },
-    [addStar, clearNextTimer, clearPromptTimer, difficulty, round.target, score, won]
+    [addStar, clearNextTimer, clearPromptTimer, collectSticker, difficulty, round.target, score, won]
   );
 
   const choiceCount = round.choices.length;
@@ -519,10 +529,10 @@ export const ColorSafariGame: React.FC = () => {
       ? 182
       : 164
     : choiceCount === 2
-    ? 152
+    ? 156
     : choiceCount === 3
     ? 112
-    : 142;
+    : 140;
 
   return (
     <View style={styles.container}>
@@ -551,11 +561,11 @@ export const ColorSafariGame: React.FC = () => {
             : null,
         ]}
       >
-        {/* Prompt Banner with Whit + Color Swatch Pill */}
+        {/* Prompt Banner with Whit + Color Swatch Pill (listening-only gold speaker on Hard!) */}
         <View style={styles.promptRow}>
           <WhitMascot
             mood={mascotMood}
-            size={isTablet ? 116 : 86}
+            size={isTablet ? 116 : 92}
             interactive
           />
 
@@ -567,23 +577,43 @@ export const ColorSafariGame: React.FC = () => {
               style={[
                 styles.promptCard,
                 isTablet && styles.promptCardTablet,
-                { borderColor: round.target.borderHex },
+                {
+                  borderColor:
+                    difficulty === 3 ? COLORS.woodBorder : round.target.borderHex,
+                },
               ]}
             >
-              <View
-                style={[
-                  styles.swatchCircle,
-                  {
-                    width: isTablet ? 52 : 40,
-                    height: isTablet ? 52 : 40,
-                    borderRadius: isTablet ? 26 : 20,
-                    backgroundColor: round.target.hex,
-                    borderColor: round.target.borderHex,
-                  },
-                ]}
-              >
-                <View style={styles.swatchShine} />
-              </View>
+              {difficulty < 3 ? (
+                <View
+                  style={[
+                    styles.swatchCircle,
+                    {
+                      width: isTablet ? 52 : 42,
+                      height: isTablet ? 52 : 42,
+                      borderRadius: isTablet ? 26 : 21,
+                      backgroundColor: round.target.hex,
+                      borderColor: round.target.borderHex,
+                    },
+                  ]}
+                >
+                  <View style={styles.swatchShine} />
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.swatchCircle,
+                    {
+                      width: isTablet ? 52 : 42,
+                      height: isTablet ? 52 : 42,
+                      borderRadius: isTablet ? 26 : 21,
+                      backgroundColor: '#FFE066',
+                      borderColor: COLORS.woodBorder,
+                    },
+                  ]}
+                >
+                  <StoryIcon name="speaker" size={isTablet ? 24 : 20} color={COLORS.woodDark} />
+                </View>
+              )}
               <View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <StoryIcon name="speaker" size={isTablet ? 16 : 14} />
@@ -595,7 +625,10 @@ export const ColorSafariGame: React.FC = () => {
                   style={[
                     styles.promptWord,
                     isTablet && { fontSize: 32 },
-                    { color: round.target.borderHex },
+                    {
+                      color:
+                        difficulty === 3 ? COLORS.woodDark : round.target.borderHex,
+                    },
                   ]}
                 >
                   {round.target.name}!
@@ -662,9 +695,10 @@ const styles = StyleSheet.create({
   playArea: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-evenly',
+    justifyContent: 'center',
+    gap: 18,
     paddingHorizontal: 14,
-    paddingBottom: 20,
+    paddingBottom: 24,
   },
   playAreaLandscape: {
     paddingHorizontal: 28,

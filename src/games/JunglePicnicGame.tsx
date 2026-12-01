@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -73,7 +74,7 @@ interface PicnicOrder {
 function getGoalCount(difficulty: Difficulty): number {
   if (difficulty === 1) return 5;
   if (difficulty === 2) return 6;
-  return 7;
+  return 6;
 }
 
 function pickRandomTreat(exclude: PicnicTreatId[] = [], preferred?: PicnicTreatId[]): PicnicTreatId {
@@ -257,33 +258,48 @@ const CravingBubble: React.FC<{
     outputRange: ['-10deg', '0deg', '10deg'],
   });
 
+  const treatMeta = PICNIC_TREATS.find((t) => t.id === treat);
+
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.cravingBubble,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          transform: [{ translateY }, { rotate }],
-        },
-      ]}
+    <Pressable
+      onPress={() => {
+        soundEngine.unlock();
+        soundEngine.playPop();
+        if (treatMeta) {
+          soundEngine.speakWord(`${treatMeta.label}!`);
+        }
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`Hear wanted snack: ${treatMeta?.label || treat}`}
     >
-      <PicnicTreatSvg treat={treat} size={Math.round(size * 0.72)} />
-      <View
+      <Animated.View
         style={[
-          styles.cravingDotLg,
-          side === 'right' ? { left: 8, right: undefined } : null,
+          styles.cravingBubble,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            transform: [{ translateY }, { rotate }],
+          },
         ]}
-      />
-      <View
-        style={[
-          styles.cravingDotSm,
-          side === 'right' ? { left: 3, right: undefined } : null,
-        ]}
-      />
-    </Animated.View>
+      >
+        <PicnicTreatSvg treat={treat} size={Math.round(size * 0.72)} />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.cravingDotLg,
+            side === 'right' ? { left: 8, right: undefined } : null,
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.cravingDotSm,
+            side === 'right' ? { left: 3, right: undefined } : null,
+          ]}
+        />
+      </Animated.View>
+    </Pressable>
   );
 };
 
@@ -920,10 +936,10 @@ const styles = StyleSheet.create({
   playArea: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 16,
+    justifyContent: 'space-evenly',
+    gap: 12,
     paddingHorizontal: 12,
-    paddingBottom: 16,
+    paddingBottom: 14,
     overflow: 'visible',
   },
   playAreaLandscape: {

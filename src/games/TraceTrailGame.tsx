@@ -599,6 +599,35 @@ function drawStarPath(
   ctx.closePath();
 }
 
+const TRACE_COMPLETED_KEY = 'whits_world_trace_completed_v1';
+
+function loadCompletedTraces(): Record<string, boolean> {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(TRACE_COMPLETED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, boolean>;
+        }
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function saveCompletedTraces(map: Record<string, boolean>): void {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(TRACE_COMPLETED_KEY, JSON.stringify(map));
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+  }
+}
+
 /**
  * Whit's Trace Trail (Pre-Writing Letter A–Z & Number 1–10 Guided Tracing):
  * - 60fps HTML5 2D <canvas> with direct non-passive touch/pointer tracking (0ms tablet latency).
@@ -618,7 +647,7 @@ export const TraceTrailGame: React.FC = () => {
   const [glyphIdx, setGlyphIdx] = useState(0);
   const [colorId, setColorId] = useState('rainbow');
   const [tracedThisRound, setTracedThisRound] = useState(0);
-  const [completedIds, setCompletedIds] = useState<Record<string, boolean>>({});
+  const [completedIds, setCompletedIds] = useState<Record<string, boolean>>(loadCompletedTraces);
   const [glyphDone, setGlyphDone] = useState(false);
   const [won, setWon] = useState(false);
   const [canvasSize, setCanvasSize] = useState({
@@ -710,6 +739,16 @@ export const TraceTrailGame: React.FC = () => {
     setGlyphDone(false);
   }, [clearAdvanceTimer]);
 
+  const pickerScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const firstPromptRef = useRef(true);
+
+  // Smoothly keep the active letter/number visible in the bottom quick-jump strip
+  useEffect(() => {
+    const chipSpan = isTablet ? 60 : 48;
+    const targetX = Math.max(0, (glyphIdx % glyphs.length) * chipSpan - Math.round(width * 0.32));
+    pickerScrollRef.current?.scrollTo({ x: targetX, animated: true });
+  }, [glyphIdx, glyphs.length, isTablet, width]);
+
   // Speak prompt whenever glyph or topic changes
   // (queued cleanly on automatic glyph advances so "A! A is for Apple!" NEVER cuts off!)
   useEffect(() => {
@@ -717,6 +756,8 @@ export const TraceTrailGame: React.FC = () => {
     resetCurrentGlyphState();
     const shouldQueue = queueNextPromptRef.current;
     queueNextPromptRef.current = false;
+    const isInitial = firstPromptRef.current;
+    firstPromptRef.current = false;
     promptTimerRef.current = setTimeout(() => {
       promptTimerRef.current = null;
       if (!wonRef.current && !traceRef.current.glyphDone) {
@@ -724,6 +765,9 @@ export const TraceTrailGame: React.FC = () => {
           activeGlyph.promptPhrase,
           shouldQueue ? { queue: true, minGapSec: 0.26 } : undefined
         );
+        if (isInitial) {
+          soundEngine.speakWord('Follow the star!', { queue: true, minGapSec: 0.14 });
+        }
       }
     }, 220);
     return () => clearPromptTimer();
@@ -784,7 +828,11 @@ export const TraceTrailGame: React.FC = () => {
     }
     soundEngine.speakWord(g.celebratePhrase);
 
-    setCompletedIds((prev) => ({ ...prev, [`${topicRef.current}:${g.id}`]: true }));
+    setCompletedIds((prev) => {
+      const next = { ...prev, [`${topicRef.current}:${g.id}`]: true };
+      saveCompletedTraces(next);
+      return next;
+    });
     const nextCount = tracedCountRef.current + 1;
     tracedCountRef.current = nextCount;
     setTracedThisRound(nextCount);
@@ -792,6 +840,7 @@ export const TraceTrailGame: React.FC = () => {
     const curGoal = getGoalCount(diffRef.current);
     clearAdvanceTimer();
     if (nextCount >= curGoal) {
+      soundEngine.speakWord('Awesome tracing!', { queue: true, minGapSec: 0.14 });
       pendingWinRef.current = true;
       advanceTimerRef.current = setTimeout(() => {
         advanceTimerRef.current = null;
@@ -800,7 +849,7 @@ export const TraceTrailGame: React.FC = () => {
         addStar(1);
         wonRef.current = true;
         setWon(true);
-      }, 1250);
+      }, 1450);
     } else {
       advanceTimerRef.current = setTimeout(() => {
         advanceTimerRef.current = null;
@@ -1505,6 +1554,7 @@ export const TraceTrailGame: React.FC = () => {
       {/* Bottom Quick-Jump Letter / Number Strip */}
       <View style={styles.pickerWrap}>
         <ScrollView
+          ref={pickerScrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pickerContent}

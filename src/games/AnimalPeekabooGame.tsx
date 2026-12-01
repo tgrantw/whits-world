@@ -56,6 +56,10 @@ const ANIMAL_POOLS: PeekRoundPool[] = [
     animals: ['panda', 'hippo', 'tiger', 'flamingo'],
     backdrop: STORYBOOK_ASSETS.bgSanctuary,
   },
+  {
+    animals: ['whale', 'turtle', 'octopus', 'clownfish'],
+    backdrop: STORYBOOK_ASSETS.bgAquarium,
+  },
 ];
 
 function getRoundPool(roundIdx: number): PeekRoundPool {
@@ -348,6 +352,13 @@ export const AnimalPeekabooGame: React.FC = () => {
   );
 
   useEffect(() => {
+    const t = setTimeout(() => {
+      soundEngine.speakWord('Peek-a-boo!');
+    }, 240);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
     if (
       matchedAnimals.length === animalsInRound.length &&
       animalsInRound.length > 0
@@ -356,7 +367,7 @@ export const AnimalPeekabooGame: React.FC = () => {
         soundEngine.playWin();
         addStar(1);
         setWon(true);
-      }, 720);
+      }, 1450);
       return () => clearTimeout(t);
     }
   }, [matchedAnimals.length, animalsInRound.length, addStar]);
@@ -367,6 +378,7 @@ export const AnimalPeekabooGame: React.FC = () => {
       if (matchedRef.current.includes(card.animal)) {
         soundEngine.unlock();
         soundEngine.playAnimalSound(card.animal);
+        soundEngine.speakWord(getAnimalDisplayName(card.animal));
         return;
       }
 
@@ -392,6 +404,11 @@ export const AnimalPeekabooGame: React.FC = () => {
       const nextFlipped = [...currentFlipped, card.uid];
       flippedRef.current = nextFlipped;
       setFlippedUids(nextFlipped);
+
+      if (nextFlipped.length === 1) {
+        soundEngine.playAnimalSound(card.animal);
+        soundEngine.speakWord(getAnimalDisplayName(card.animal));
+      }
 
       if (nextFlipped.length === 2) {
         const first = deckRef.current.find((c) => c.uid === nextFlipped[0]);

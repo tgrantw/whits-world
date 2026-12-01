@@ -1664,7 +1664,7 @@ export const ShapeSorterGame: React.FC = () => {
             const isHighlighted =
               isHovered ||
               hintSlotId === spot.id ||
-              selectedId === spot.id ||
+              (selectedId === spot.id && difficulty <= 2) ||
               isDragShimmer;
 
             const animalPx = Math.max(66, Math.round(maxSpotPx * Math.min(1.06, spot.sizeFactor)));

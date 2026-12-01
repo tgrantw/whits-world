@@ -157,10 +157,39 @@ const PulsingTileShimmer: React.FC<{ active: boolean }> = ({ active }) => {
   );
 };
 
+const JIGSAW_SOLVED_KEY = 'whits_world_jigsaw_solved_v1';
+
+function loadSolvedJigsaws(): ZooAnimalKind[] {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem(JIGSAW_SOLVED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((a) => JIGSAW_ANIMALS.includes(a as ZooAnimalKind)) as ZooAnimalKind[];
+        }
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function saveSolvedJigsaws(list: ZooAnimalKind[]): void {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(JIGSAW_SOLVED_KEY, JSON.stringify(list));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
 /**
- * Zoo Jigsaw (Free Tier):
+ * Zoo Jigsaw (Full Zoo Pack):
  * Warm watercolor storybook zoo animals paired with matching habitat backdrops,
- * magnetic golden drag shimmer, soft watercolor wooden dock, and per-animal voice celebrations.
+ * magnetic golden drag shimmer, soft watercolor wooden dock, and persisted solved checkmarks.
  */
 export const JungleJigsawGame: React.FC = () => {
   const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
@@ -170,7 +199,7 @@ export const JungleJigsawGame: React.FC = () => {
     getSavedDifficulty('jungle-jigsaw')
   );
   const [animalIdx, setAnimalIdx] = useState(0);
-  const [solvedAnimals, setSolvedAnimals] = useState<ZooAnimalKind[]>([]);
+  const [solvedAnimals, setSolvedAnimals] = useState<ZooAnimalKind[]>(loadSolvedJigsaws);
   const [placed, setPlaced] = useState<number[]>(() =>
     getGridConfig(getSavedDifficulty('jungle-jigsaw')).prePlaced
   );
@@ -257,7 +286,12 @@ export const JungleJigsawGame: React.FC = () => {
   useEffect(() => {
     if (placed.length === totalCells) {
       setBoardBurstKey(Date.now());
-      setSolvedAnimals((prev) => (prev.includes(animal) ? prev : [...prev, animal]));
+      setSolvedAnimals((prev) => {
+        if (prev.includes(animal)) return prev;
+        const next = [...prev, animal];
+        saveSolvedJigsaws(next);
+        return next;
+      });
       collectSticker(animal);
       const voiceTimer = setTimeout(() => {
         soundEngine.playAnimalSound(animal);
@@ -267,7 +301,7 @@ export const JungleJigsawGame: React.FC = () => {
         soundEngine.playWin();
         addStar(1);
         setWon(true);
-      }, 980);
+      }, 1350);
       return () => {
         clearTimeout(voiceTimer);
         clearTimeout(winTimer);
@@ -470,7 +504,7 @@ export const JungleJigsawGame: React.FC = () => {
                 const isGlow =
                   hoveredTile === tileIdx ||
                   hintTile === tileIdx ||
-                  selectedTile === tileIdx;
+                  (selectedTile === tileIdx && difficulty <= 2);
 
                 const cellTap = makeInstantTapProps(() => handleCellTap(tileIdx));
 

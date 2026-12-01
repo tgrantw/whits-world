@@ -981,8 +981,11 @@ export const ZooColoringGame: React.FC = () => {
     const filled = Object.values(currentFills).filter(
       (hex) => Boolean(hex) && hex !== PAPER_WHITE
     ).length;
-    return Math.min(MASTERPIECE_GOAL, filled + Math.min(3, currentStrokes.length));
-  }, [currentFills, currentStrokes.length]);
+    return Math.min(
+      MASTERPIECE_GOAL,
+      filled + currentStrokes.length + currentStamps.length
+    );
+  }, [currentFills, currentStamps.length, currentStrokes.length]);
 
   const canvasSize = useMemo(() => {
     if (isTabletLandscape) {
@@ -1047,13 +1050,14 @@ export const ZooColoringGame: React.FC = () => {
     (
       p: ColoringPageSpec,
       fills: Record<string, string>,
-      strokes: DrawStroke[]
+      strokes: DrawStroke[],
+      stampsCount: number = stampsRef.current.length
     ) => {
       if (celebratedRef.current[p.id]) return;
       const filledCount = Object.values(fills).filter(
         (hex) => Boolean(hex) && hex !== PAPER_WHITE
       ).length;
-      if (filledCount + Math.min(3, strokes.length) >= MASTERPIECE_GOAL) {
+      if (filledCount + strokes.length + stampsCount >= MASTERPIECE_GOAL) {
         triggerPageMasterpiece(p);
       }
     },
@@ -1276,7 +1280,7 @@ export const ZooColoringGame: React.FC = () => {
   }, []);
 
   const placeStampAt = useCallback((mx: number, my: number, localX: number, localY: number) => {
-    soundEngine.playPop();
+    soundEngine.playStamp();
     const curPage = pageRef.current;
     const st: PlacedStamp = {
       id: `st-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -1285,9 +1289,11 @@ export const ZooColoringGame: React.FC = () => {
       y: Math.max(48, Math.min(MASK_SIZE - 48, my)),
       size: 74,
     };
+    const nextStamps = [...stampsRef.current, st];
+    stampsRef.current = nextStamps;
     setStampsByPage((prev) => ({
       ...prev,
-      [curPage.id]: [...(prev[curPage.id] || []), st],
+      [curPage.id]: nextStamps,
     }));
     setHistoryByPage((prev) => ({
       ...prev,
@@ -1297,7 +1303,8 @@ export const ZooColoringGame: React.FC = () => {
       ],
     }));
     setBurstPos({ x: localX, y: localY, tick: Date.now() });
-  }, []);
+    checkMasterpieceProgress(curPage, fillsRef.current, strokesRef.current, nextStamps.length);
+  }, [checkMasterpieceProgress]);
 
   const beginCanvasGesture = useCallback(
     (mode: 'touch' | 'pointer', id: number, clientX: number, clientY: number) => {
@@ -1464,7 +1471,7 @@ export const ZooColoringGame: React.FC = () => {
   // Smart Magic Wand: colors the next uncolored storybook region harmoniously!
   const handleMagicWand = useCallback(() => {
     soundEngine.unlock();
-    soundEngine.playStarCollect(4);
+    soundEngine.playMagicWand();
     const map = regionMapCache.get(page.id);
     if (!map || map.regions.length === 0) return;
 
@@ -2384,7 +2391,7 @@ const styles = StyleSheet.create({
   },
   crayonsGridTablet: {
     gap: 10,
-    maxWidth: 280,
+    maxWidth: 490,
   },
   crayonsGridLandscape: {
     gap: 8,
@@ -2407,7 +2414,7 @@ const styles = StyleSheet.create({
   },
   stampsGridTablet: {
     gap: 10,
-    maxWidth: 280,
+    maxWidth: 490,
   },
   stampsGridLandscape: {
     gap: 10,

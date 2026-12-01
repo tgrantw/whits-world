@@ -51,11 +51,12 @@ const BAND_BARS: BandBar[] = [
 const XYLO_DECK_ID = 'zoo-xylo-bars-deck';
 const XYLO_BAR_PREFIX = 'zoo-xylo-bar-';
 
-type SongId = 'twinkle' | 'rowboat' | 'lamb' | 'free';
+type SongId = 'twinkle' | 'rowboat' | 'lamb' | 'farm' | 'rainbow' | 'free';
 
 interface SongSpec {
   id: SongId;
   title: string;
+  spoken: string;
   icon?: StoryIconName;
   badgeColor: string;
   notesByDiff: Record<Difficulty, number[]>;
@@ -65,6 +66,7 @@ const SONGBOOK: SongSpec[] = [
   {
     id: 'twinkle',
     title: 'Twinkle',
+    spoken: 'Twinkle Twinkle!',
     icon: 'star',
     badgeColor: '#F6CF58',
     notesByDiff: {
@@ -76,16 +78,18 @@ const SONGBOOK: SongSpec[] = [
   {
     id: 'rowboat',
     title: 'Row Boat',
+    spoken: 'Row Your Boat!',
     badgeColor: '#8ED6EE',
     notesByDiff: {
       1: [0, 0, 0, 1, 2],
-      2: [0, 0, 0, 1, 2, 2, 1, 2],
-      3: [0, 0, 0, 1, 2, 2, 1, 2, 3, 4],
+      2: [0, 0, 0, 1, 2, 2, 1, 2, 3, 4],
+      3: [0, 0, 0, 1, 2, 2, 1, 2, 3, 4, 6, 6, 4, 4, 2, 0],
     },
   },
   {
     id: 'lamb',
     title: 'Little Lamb',
+    spoken: 'Little Lamb!',
     badgeColor: '#F5BBD0',
     notesByDiff: {
       1: [2, 1, 0, 1, 2],
@@ -94,8 +98,33 @@ const SONGBOOK: SongSpec[] = [
     },
   },
   {
+    id: 'farm',
+    title: 'Sunny Farm',
+    spoken: 'Sunny Farm!',
+    icon: 'tractor',
+    badgeColor: '#F9D6A2',
+    notesByDiff: {
+      1: [3, 3, 3, 0, 1, 1, 0],
+      2: [3, 3, 3, 0, 1, 1, 0, 5, 5, 4, 4, 3],
+      3: [3, 3, 3, 0, 1, 1, 0, 5, 5, 4, 4, 3, 0, 3, 3, 3],
+    },
+  },
+  {
+    id: 'rainbow',
+    title: 'Rainbow',
+    spoken: 'Rainbow!',
+    icon: 'rainbow',
+    badgeColor: '#DEC8FA',
+    notesByDiff: {
+      1: [0, 1, 2, 3, 4, 5, 6],
+      2: [0, 1, 2, 3, 4, 5, 6, 5, 4, 2, 0],
+      3: [0, 6, 5, 4, 5, 6, 0, 5, 4, 3, 2, 1, 0],
+    },
+  },
+  {
     id: 'free',
     title: 'Free Jam',
+    spoken: 'Free Jam!',
     badgeColor: '#B4DFAA',
     notesByDiff: {
       1: [],
@@ -348,7 +377,7 @@ export const JungleMusicGame: React.FC = () => {
   }, []);
 
   const playSongDemo = useCallback(
-    (song: number[], diff: Difficulty) => {
+    (song: number[], diff: Difficulty, startDelayMs = 280) => {
       clearDemoTimers();
       if (song.length === 0) {
         setIsPlayingDemo(false);
@@ -365,11 +394,11 @@ export const JungleMusicGame: React.FC = () => {
             setDemoLitBar(barIdx);
             soundEngine.playNote(bar.freq);
           }
-        }, 280 + i * stepDelay);
+        }, startDelayMs + i * stepDelay);
 
         const endT = setTimeout(() => {
           setDemoLitBar((prev) => (prev === barIdx ? null : prev));
-        }, 280 + i * stepDelay + 300);
+        }, startDelayMs + i * stepDelay + 300);
 
         timersRef.current.push(startT, endT);
       });
@@ -377,16 +406,20 @@ export const JungleMusicGame: React.FC = () => {
       const doneT = setTimeout(() => {
         setDemoLitBar(null);
         setIsPlayingDemo(false);
-      }, 280 + song.length * stepDelay + 140);
+      }, startDelayMs + song.length * stepDelay + 140);
       timersRef.current.push(doneT);
     },
     [clearDemoTimers]
   );
 
+  const isFirstSongLoadRef = useRef(true);
   useEffect(() => {
     if (!isFreeJam) {
-      playSongDemo(currentSong, difficulty);
+      const delay = isFirstSongLoadRef.current ? 320 : 950;
+      isFirstSongLoadRef.current = false;
+      playSongDemo(currentSong, difficulty, delay);
     } else {
+      isFirstSongLoadRef.current = false;
       clearDemoTimers();
       setIsPlayingDemo(false);
       setDemoLitBar(null);
@@ -648,8 +681,13 @@ export const JungleMusicGame: React.FC = () => {
       />
 
       <View style={styles.playArea}>
-        {/* Songbook Pill Bar + Replay Melody Button (all 4 songs cleanly visible on phone & tablet!) */}
-        <View style={[styles.songbookRow, !isTablet && styles.songbookRowPhone]}>
+        {/* Songbook Pill Bar + Replay Melody Button */}
+        <View
+          style={[
+            styles.songbookRow,
+            isTablet ? { width: Math.min(stageW, 840) } : styles.songbookRowPhone,
+          ]}
+        >
           {!isFreeJam && (
             <TactileButton
               onPress={() => {
@@ -684,15 +722,7 @@ export const JungleMusicGame: React.FC = () => {
                   onPress={() => {
                     soundEngine.unlock();
                     soundEngine.playPop();
-                    const spokenSong =
-                      song.id === 'twinkle'
-                        ? 'Twinkle Twinkle!'
-                        : song.id === 'rowboat'
-                        ? 'Row Your Boat!'
-                        : song.id === 'lamb'
-                        ? 'Little Lamb!'
-                        : 'Free Jam!';
-                    soundEngine.speakWord(spokenSong);
+                    soundEngine.speakWord(song.spoken);
                     selectSong(song.id);
                   }}
                   accessibilityLabel={`Select ${song.title} mode`}
@@ -802,10 +832,10 @@ const styles = StyleSheet.create({
   },
   songbookRowPhone: {
     borderRadius: 24,
-    gap: 8,
+    gap: 6,
     paddingVertical: 8,
-    paddingHorizontal: 10,
-    width: '96%',
+    paddingHorizontal: 8,
+    width: '97%',
     maxWidth: 400,
   },
   songPillsWrap: {
@@ -814,36 +844,36 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
   },
   songPillsWrapTablet: {
-    flex: 0,
-    flexWrap: 'nowrap',
-    gap: 8,
+    flex: 1,
+    flexWrap: 'wrap',
+    gap: 7,
   },
   songPill: {
     backgroundColor: 'rgba(246, 235, 212, 0.9)',
-    borderRadius: 16,
+    borderRadius: 15,
     borderWidth: 2,
     borderColor: 'rgba(138, 92, 48, 0.26)',
     borderBottomWidth: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingHorizontal: 8.5,
+    paddingVertical: 6.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   songPillTablet: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
     borderRadius: 18,
   },
   songPillText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '800',
     color: COLORS.inkMuted,
   },
   songPillTextTablet: {
-    fontSize: 14.5,
+    fontSize: 14,
   },
   songPillTextActive: {
     color: COLORS.woodDark,

@@ -187,12 +187,12 @@ const GUITAR_CHORDS: { name: string; freqs: number[] }[] = [
 ];
 
 const TRUMPET_NOTES = [
-  { id: 't0', label: 'C', freq: 392.0, color: '#F06A5E', dark: '#B33F36' },
-  { id: 't1', label: 'D', freq: 440.0, color: '#F29743', dark: '#B3631E' },
-  { id: 't2', label: 'E', freq: 493.88, color: '#F5CD47', dark: '#B38914' },
-  { id: 't3', label: 'G', freq: 523.25, color: '#58B968', dark: '#2E7E40' },
-  { id: 't4', label: 'A', freq: 587.33, color: '#4CA4E3', dark: '#236C9E' },
-  { id: 't5', label: 'C', freq: 659.25, color: '#9977D9', dark: '#614399' },
+  { id: 't0', label: 'C', freq: 261.63, color: '#F06A5E', dark: '#B33F36' },
+  { id: 't1', label: 'D', freq: 293.66, color: '#F29743', dark: '#B3631E' },
+  { id: 't2', label: 'E', freq: 329.63, color: '#F5CD47', dark: '#B38914' },
+  { id: 't3', label: 'G', freq: 392.0, color: '#58B968', dark: '#2E7E40' },
+  { id: 't4', label: 'A', freq: 440.0, color: '#4CA4E3', dark: '#236C9E' },
+  { id: 't5', label: 'C', freq: 523.25, color: '#9977D9', dark: '#614399' },
 ];
 
 const MARIMBA_BARS = [
@@ -995,6 +995,7 @@ export const ZooBandGame: React.FC = () => {
     (mate: (typeof STAGE_BANDMATES)[number]) => {
       soundEngine.unlock();
       soundEngine.playAnimalSound(mate.animal);
+      soundEngine.speakWord(mate.animal === 'gorilla' ? 'Whit' : mate.animal);
       collectSticker(mate.animal);
       setBandmateTicks((prev) => ({ ...prev, [mate.animal]: Date.now() }));
       spawnNote(mate.accent);

@@ -698,11 +698,11 @@ const DraggableStageSticker: React.FC<DraggableStageStickerProps> = ({
 };
 
 /**
- * My Zoo Playground — Open-Ended 4-Habitat Interactive Sticker Sandbox:
+ * My Zoo Playground — Open-Ended 6-Habitat Interactive Sticker Sandbox:
  * - Drag & tap Whit + all collected Zoo Stickers + 8 interactive storybook props
- *   across Sunny Clearing, Snowy Arctic, Coral Reef, and Sunny Farm!
- * - Auto-saves layout locally, includes a joyous "Dance Party!" button that makes
- *   every placed animal dance & sparkle together, plus "Save" framed Zoo Photo export!
+ *   across Clearing, Arctic, Reef, Farm, Savanna, and Bamboo Sanctuary!
+ * - Auto-saves layout locally, reacts when snacks or balls meet animals, includes
+ *   a joyous "Dance Party!" button, plus "Save" framed Zoo Photo export!
  */
 export const ZooPlaygroundGame: React.FC = () => {
   const { addStar, collectedStickers } = useApp();
@@ -717,6 +717,7 @@ export const ZooPlaygroundGame: React.FC = () => {
   const [partyStarAwarded, setPartyStarAwarded] = useState(false);
   const [burstMap, setBurstMap] = useState<Record<string, number>>({});
   const [savedToast, setSavedToast] = useState(false);
+  const [lockedHint, setLockedHint] = useState<string | null>(null);
   const [undoClearedItems, setUndoClearedItems] = useState<PlacedItem[] | null>(null);
 
   const [stageSize, setStageSize] = useState({
@@ -724,14 +725,22 @@ export const ZooPlaygroundGame: React.FC = () => {
     h: Math.max(280, height - 240),
   });
 
+  const itemsRef = useRef<PlacedItem[]>(items);
+  itemsRef.current = items;
   const partyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lockedHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const burstTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   useEffect(() => {
+    const welcomeT = setTimeout(() => {
+      soundEngine.speakWord('Zoo playground!');
+    }, 240);
     return () => {
+      clearTimeout(welcomeT);
       if (partyTimerRef.current) clearTimeout(partyTimerRef.current);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (lockedHintTimerRef.current) clearTimeout(lockedHintTimerRef.current);
       Object.values(burstTimersRef.current).forEach((t) => clearTimeout(t));
       burstTimersRef.current = {};
     };
@@ -752,6 +761,15 @@ export const ZooPlaygroundGame: React.FC = () => {
     HABITATS.find((h) => h.id === habitat) || HABITATS[0];
   const selectedItem = items.find((i) => i.uid === selectedUid) || null;
   const baseStickerSize = isTablet ? 116 : 86;
+
+  const showLockedAnimalHint = useCallback((label: string) => {
+    setLockedHint(`Play games to meet ${label}!`);
+    if (lockedHintTimerRef.current) clearTimeout(lockedHintTimerRef.current);
+    lockedHintTimerRef.current = setTimeout(() => {
+      lockedHintTimerRef.current = null;
+      setLockedHint(null);
+    }, 2400);
+  }, []);
 
   const triggerBurst = useCallback((uid: string) => {
     const tick = Date.now();
@@ -798,13 +816,40 @@ export const ZooPlaygroundGame: React.FC = () => {
 
   const handleMoveCommit = useCallback(
     (uid: string, xPct: number, yPct: number) => {
-      soundEngine.playPop();
+      const current = itemsRef.current;
+      const moved = current.find((it) => it.uid === uid);
       setSelectedUid(uid);
       setItems((prev) =>
         prev.map((it) => (it.uid === uid ? { ...it, xPct, yPct } : it))
       );
+
+      if (moved && moved.kind === 'prop') {
+        const nearAnimal = current.find(
+          (it) =>
+            it.uid !== uid &&
+            it.kind === 'animal' &&
+            Math.hypot(it.xPct - xPct, it.yPct - yPct) < 16
+        );
+        if (nearAnimal) {
+          const animal = nearAnimal.id as ExhibitAnimalKind;
+          triggerBurst(nearAnimal.uid);
+          triggerBurst(uid);
+          if (moved.id === 'banana' || moved.id === 'watermelon') {
+            soundEngine.playMunch();
+            soundEngine.playAnimalSound(animal);
+          } else if (moved.id === 'ball') {
+            soundEngine.playBoing();
+            soundEngine.playAnimalSound(animal);
+          } else {
+            soundEngine.playStarCollect(3);
+            soundEngine.playAnimalSound(animal);
+          }
+          return;
+        }
+      }
+      soundEngine.playPop();
     },
-    []
+    [triggerBurst]
   );
 
   const addStickerToStage = (kind: 'animal' | 'prop', id: string) => {
@@ -1053,46 +1098,88 @@ export const ZooPlaygroundGame: React.FC = () => {
 
       {/* Top Habitat Switcher + Party Time + Save Photo */}
       <View style={[styles.topControls, isTablet && styles.topControlsTablet]}>
-        <View style={[styles.habitatRow, !isTablet && styles.habitatRowPhone]}>
-          {HABITATS.map((h) => {
-            const active = h.id === habitat;
-            return (
-              <TactileButton
-                key={h.id}
-                onPress={() => {
-                  soundEngine.unlock();
-                  soundEngine.playPop();
-                  soundEngine.speakWord(h.spoken);
-                  setHabitat(h.id);
-                }}
-                accessibilityLabel={`Switch habitat to ${h.label}`}
-                style={!isTablet ? styles.habBtnPhone : undefined}
-              >
-                <View
-                  style={[
-                    styles.habPill,
-                    !isTablet && styles.habPillPhone,
-                    isTablet && styles.habPillTablet,
-                    active && styles.habPillActive,
-                  ]}
+        {isTablet ? (
+          <View style={styles.habitatRow}>
+            {HABITATS.map((h) => {
+              const active = h.id === habitat;
+              return (
+                <TactileButton
+                  key={h.id}
+                  onPress={() => {
+                    soundEngine.unlock();
+                    soundEngine.playPop();
+                    soundEngine.speakWord(h.spoken);
+                    setHabitat(h.id);
+                  }}
+                  accessibilityLabel={`Switch habitat to ${h.label}`}
                 >
-                  <StoryIcon name={h.icon} size={isTablet ? 16 : 14} />
-                  <Text
+                  <View
                     style={[
-                      styles.habPillText,
-                      !isTablet && { fontSize: 12 },
-                      isTablet && { fontSize: 13.5 },
-                      active && styles.habPillTextActive,
+                      styles.habPill,
+                      styles.habPillTablet,
+                      active && styles.habPillActive,
                     ]}
-                    numberOfLines={1}
                   >
-                    {h.label}
-                  </Text>
-                </View>
-              </TactileButton>
-            );
-          })}
-        </View>
+                    <StoryIcon name={h.icon} size={16} />
+                    <Text
+                      style={[
+                        styles.habPillText,
+                        { fontSize: 13.5 },
+                        active && styles.habPillTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {h.label}
+                    </Text>
+                  </View>
+                </TactileButton>
+              );
+            })}
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ width: '100%' }}
+            contentContainerStyle={styles.habitatRowPhoneScroll}
+          >
+            {HABITATS.map((h) => {
+              const active = h.id === habitat;
+              return (
+                <TactileButton
+                  key={h.id}
+                  onPress={() => {
+                    soundEngine.unlock();
+                    soundEngine.playPop();
+                    soundEngine.speakWord(h.spoken);
+                    setHabitat(h.id);
+                  }}
+                  accessibilityLabel={`Switch habitat to ${h.label}`}
+                >
+                  <View
+                    style={[
+                      styles.habPill,
+                      styles.habPillPhone,
+                      active && styles.habPillActive,
+                    ]}
+                  >
+                    <StoryIcon name={h.icon} size={14} />
+                    <Text
+                      style={[
+                        styles.habPillText,
+                        { fontSize: 12.5 },
+                        active && styles.habPillTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {h.label}
+                    </Text>
+                  </View>
+                </TactileButton>
+              );
+            })}
+          </ScrollView>
+        )}
 
         <View style={styles.actionButtons}>
           <TactileButton
@@ -1293,6 +1380,13 @@ export const ZooPlaygroundGame: React.FC = () => {
               <Text style={styles.savedToastText}>Zoo Photo Saved!</Text>
             </View>
           )}
+
+          {lockedHint && !savedToast && (
+            <View style={[styles.savedToast, { flexDirection: 'row', alignItems: 'center', gap: 6 }]} pointerEvents="none">
+              <StoryIcon name="star" size={16} />
+              <Text style={styles.savedToastText}>{lockedHint}</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -1367,7 +1461,9 @@ export const ZooPlaygroundGame: React.FC = () => {
                     key={animal}
                     onPress={() => {
                       if (!unlocked) {
+                        soundEngine.unlock();
                         soundEngine.playGentleBounce();
+                        showLockedAnimalHint(label);
                         return;
                       }
                       addStickerToStage('animal', animal);
@@ -1456,13 +1552,12 @@ const styles = StyleSheet.create({
     gap: 6,
     flexWrap: 'wrap',
   },
-  habitatRowPhone: {
-    width: '100%',
-    justifyContent: 'space-between',
-    gap: 5,
-  },
-  habBtnPhone: {
-    width: '31.8%',
+  habitatRowPhoneScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 2,
+    paddingVertical: 1,
   },
   habPill: {
     flexDirection: 'row',
@@ -1478,10 +1573,9 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   habPillPhone: {
-    width: '100%',
-    paddingHorizontal: 6,
-    paddingVertical: 4.5,
-    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    gap: 4.5,
   },
   habPillTablet: {
     paddingHorizontal: 11,

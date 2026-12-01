@@ -53,14 +53,14 @@ const BUBBLE_SLOTS_6 = [
 ];
 
 const BUBBLE_SLOTS_8 = [
-  { xPct: 16, yPct: 26 },
-  { xPct: 39, yPct: 24 },
-  { xPct: 62, yPct: 28 },
-  { xPct: 84, yPct: 25 },
-  { xPct: 18, yPct: 72 },
-  { xPct: 41, yPct: 70 },
-  { xPct: 64, yPct: 74 },
-  { xPct: 84, yPct: 70 },
+  { xPct: 18, yPct: 22 },
+  { xPct: 50, yPct: 19 },
+  { xPct: 82, yPct: 23 },
+  { xPct: 30, yPct: 49 },
+  { xPct: 70, yPct: 49 },
+  { xPct: 18, yPct: 77 },
+  { xPct: 50, yPct: 75 },
+  { xPct: 82, yPct: 77 },
 ];
 
 type BubbleSpecialKind = 'normal' | 'rainbow' | 'golden' | 'mini';
@@ -787,7 +787,11 @@ export const BubblePopGame: React.FC = () => {
     soundEngine.playAnimalSound(targetAnimal);
     soundEngine.speakWord(`Pop the ${getAnimalDisplayName(targetAnimal)} bubbles!`);
     setHintActive(true);
-    setTimeout(() => setHintActive(false), 1200);
+    const t = setTimeout(() => {
+      pendingTimersRef.current.delete(t);
+      setHintActive(false);
+    }, 1200);
+    pendingTimersRef.current.add(t);
   }, [clearPromptTimer, targetAnimal]);
 
   const handlePopBubble = useCallback(
@@ -804,9 +808,11 @@ export const BubblePopGame: React.FC = () => {
         soundEngine.playGentleBounce();
         soundEngine.speakWord(`Pop the ${getAnimalDisplayName(targetAnimal)} bubbles!`);
         setHintActive(true);
-        setTimeout(() => {
+        const t = setTimeout(() => {
+          pendingTimersRef.current.delete(t);
           setHintActive(false);
         }, 1050);
+        pendingTimersRef.current.add(t);
         return false;
       }
 
@@ -840,7 +846,12 @@ export const BubblePopGame: React.FC = () => {
         soundEngine.playBubblePop(nextCount);
         collectSticker(bubble.animal);
         if (nextCount === 1 || nextCount % 2 === 0 || nextCount >= goalCount) {
-          setTimeout(() => soundEngine.playAnimalSound(bubble.animal), 90);
+          const animalKind = bubble.animal;
+          const sfxT = setTimeout(() => {
+            pendingTimersRef.current.delete(sfxT);
+            soundEngine.playAnimalSound(animalKind);
+          }, 90);
+          pendingTimersRef.current.add(sfxT);
         }
       }
 

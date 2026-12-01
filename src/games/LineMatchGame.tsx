@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { STORYBOOK_ASSETS } from '../assets/assetMap';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import { GameHeader } from '../components/GameHeader';
@@ -152,7 +152,6 @@ const COLOR_PAIRS: MatchPairSpec[] = [
     pillBorder: '#7A431D',
     speakLeft: 'Brown',
     speakMatch: 'Brown! Brown Bear!',
-    animalSound: 'polarbear',
     rightKind: 'color-art',
     colorArtId: 'brown',
     noteFreq: 523.25,
@@ -192,15 +191,23 @@ const LETTER_POOL: {
   { letter: 'F', word: 'Frog', animal: 'frog' },
   { letter: 'G', word: 'Giraffe', animal: 'giraffe' },
   { letter: 'H', word: 'Hippo', animal: 'hippo' },
+  { letter: 'I', word: 'Ice Cream' },
+  { letter: 'J', word: 'Jellyfish' },
   { letter: 'K', word: 'Kite' },
   { letter: 'L', word: 'Lion', animal: 'lion' },
   { letter: 'M', word: 'Monkey', animal: 'monkey' },
+  { letter: 'N', word: 'Nest' },
   { letter: 'O', word: 'Octopus', animal: 'octopus' },
   { letter: 'P', word: 'Panda', animal: 'panda' },
+  { letter: 'Q', word: 'Queen Crown' },
   { letter: 'R', word: 'Rainbow' },
   { letter: 'S', word: 'Sheep', animal: 'sheep' },
   { letter: 'T', word: 'Tiger', animal: 'tiger' },
+  { letter: 'U', word: 'Umbrella' },
+  { letter: 'V', word: 'Vine' },
   { letter: 'W', word: 'Whale', animal: 'whale' },
+  { letter: 'X', word: 'Xylophone' },
+  { letter: 'Y', word: 'Yo-Yo' },
   { letter: 'Z', word: 'Zebra', animal: 'zebra' },
 ];
 
@@ -452,6 +459,81 @@ const FlatPictureSvg: React.FC<{ kind: string; size: number }> = React.memo(
               <Path d="M 50 12 L 80 42 L 50 78 L 20 42 Z M 50 12 L 50 78 M 20 42 L 80 42" fill="none" stroke={INK} strokeWidth="3.2" />
             </G>
           );
+        case 'I':
+          return (
+            <G>
+              <Path d="M 34 52 L 50 90 L 66 52 Z" fill="#E6B26B" stroke={INK} strokeWidth="3.8" strokeLinejoin="round" />
+              <Circle cx="50" cy="40" r="18" fill="#FF9BC2" stroke={INK} strokeWidth="3.8" />
+              <Circle cx="38" cy="48" r="11" fill="#FFF2B3" stroke={INK} strokeWidth="3.5" />
+              <Circle cx="62" cy="48" r="11" fill="#9EE2B5" stroke={INK} strokeWidth="3.5" />
+              <Circle cx="50" cy="21" r="6" fill="#E53935" stroke={INK} strokeWidth="3" />
+            </G>
+          );
+        case 'J':
+          return (
+            <G>
+              <Path d="M 22 48 C 22 22 78 22 78 48 Z" fill="#A27BE8" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+              <Circle cx="40" cy="37" r="3.5" fill="#1F120A" />
+              <Circle cx="60" cy="37" r="3.5" fill="#1F120A" />
+              <Path d="M 45 42 Q 50 46 55 42" fill="none" stroke={INK} strokeWidth="2.8" strokeLinecap="round" />
+              <Path d="M 32 50 Q 26 66 34 82 M 44 50 Q 40 68 46 86 M 56 50 Q 60 68 54 86 M 68 50 Q 74 66 66 82" fill="none" stroke="#8558D4" strokeWidth="4.2" strokeLinecap="round" />
+            </G>
+          );
+        case 'N':
+          return (
+            <G>
+              <Ellipse cx="50" cy="64" rx="34" ry="18" fill="#A96E38" stroke={INK} strokeWidth="4" />
+              <Ellipse cx="50" cy="57" rx="26" ry="11" fill="#7D4C22" stroke={INK} strokeWidth="3" />
+              <Ellipse cx="41" cy="52" rx="7.5" ry="9.5" fill="#9EDDF5" stroke={INK} strokeWidth="3" />
+              <Ellipse cx="59" cy="52" rx="7.5" ry="9.5" fill="#B5E8FC" stroke={INK} strokeWidth="3" />
+              <Ellipse cx="50" cy="55" rx="7.5" ry="9.5" fill="#89D4F2" stroke={INK} strokeWidth="3" />
+            </G>
+          );
+        case 'Q':
+          return (
+            <G>
+              <Path d="M 16 74 L 22 34 L 38 52 L 50 24 L 62 52 L 78 34 L 84 74 Z" fill="#F9CE48" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+              <Circle cx="22" cy="31" r="5" fill="#FF6B8A" stroke={INK} strokeWidth="2.8" />
+              <Circle cx="50" cy="21" r="6" fill="#4BA8E8" stroke={INK} strokeWidth="2.8" />
+              <Circle cx="78" cy="31" r="5" fill="#52BA68" stroke={INK} strokeWidth="2.8" />
+              <Rect x="20" y="68" width="60" height="10" rx="5" fill="#E6A922" stroke={INK} strokeWidth="3.5" />
+            </G>
+          );
+        case 'U':
+          return (
+            <G>
+              <Path d="M 14 52 C 16 20 84 20 86 52 Q 74 44 62 52 Q 50 44 38 52 Q 26 44 14 52 Z" fill="#4CA4E8" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+              <Path d="M 50 50 L 50 78 Q 50 88 40 88 Q 33 88 33 80" fill="none" stroke={INK} strokeWidth="4.5" strokeLinecap="round" />
+            </G>
+          );
+        case 'V':
+          return (
+            <G>
+              <Path d="M 20 84 Q 36 52 54 48 Q 72 44 82 16" fill="none" stroke="#367C3A" strokeWidth="5.5" strokeLinecap="round" />
+              <Ellipse cx="34" cy="60" rx="13" ry="8" transform="rotate(-32 34 60)" fill="#5EC261" stroke={INK} strokeWidth="3.2" />
+              <Ellipse cx="58" cy="54" rx="13" ry="8" transform="rotate(24 58 54)" fill="#73CE6D" stroke={INK} strokeWidth="3.2" />
+              <Ellipse cx="70" cy="32" rx="12" ry="7.5" transform="rotate(-28 70 32)" fill="#5EC261" stroke={INK} strokeWidth="3.2" />
+            </G>
+          );
+        case 'X':
+          return (
+            <G>
+              <Rect x="16" y="26" width="12" height="52" rx="5" fill="#E85A4F" stroke={INK} strokeWidth="3.2" />
+              <Rect x="32" y="31" width="12" height="44" rx="5" fill="#F4A036" stroke={INK} strokeWidth="3.2" />
+              <Rect x="48" y="36" width="12" height="36" rx="5" fill="#F7D348" stroke={INK} strokeWidth="3.2" />
+              <Rect x="64" y="40" width="12" height="28" rx="5" fill="#52BA68" stroke={INK} strokeWidth="3.2" />
+              <Rect x="80" y="44" width="10" height="22" rx="4" fill="#4BA4E8" stroke={INK} strokeWidth="3.2" />
+            </G>
+          );
+        case 'Y':
+          return (
+            <G>
+              <Path d="M 50 14 Q 62 24 50 38" fill="none" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+              <Circle cx="50" cy="62" r="24" fill="#F05A78" stroke={INK} strokeWidth="4" />
+              <Circle cx="50" cy="62" r="14" fill="#FFE066" stroke={INK} strokeWidth="3.2" />
+              <Circle cx="50" cy="62" r="5" fill="#4BA4E8" stroke={INK} strokeWidth="2.5" />
+            </G>
+          );
         default:
           return (
             <G>
@@ -481,7 +563,13 @@ const RightPictureContent: React.FC<{
   isTablet: boolean;
 }> = React.memo(({ item, cardW, cardH, isTablet }) => {
   if (item.rightKind === 'color-art') {
-    const picSz = Math.round(Math.min(cardH * 0.8, (cardW - 24) * 0.88));
+    const picSz = Math.round(Math.min(cardH * 0.82, (cardW - 22) * 0.88));
+    if (item.colorArtId === 'blue') {
+      return <ZooExhibitAnimalSvg animal="whale" size={picSz} />;
+    }
+    if (item.colorArtId === 'green') {
+      return <ZooExhibitAnimalSvg animal="frog" size={picSz} />;
+    }
     return <FlatPictureSvg kind={item.colorArtId || 'red'} size={picSz} />;
   }
 
@@ -489,16 +577,16 @@ const RightPictureContent: React.FC<{
     const n = item.countNum || 1;
     const animal = item.countAnimal || 'duck';
     // Choose balanced grid dimensions that fit cleanly inside both cardW and cardH
-    const cols = n === 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    const cols = n === 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 2 : n <= 6 ? 3 : isTablet ? 4 : 4;
     const rows = Math.ceil(n / cols);
-    const gap = isTablet ? 4 : 3;
-    // Account for card borders (9px), connector dot inset + horizontal padding (26px)
-    const availW = Math.max(60, cardW - 28);
-    const availH = Math.max(48, cardH - 16);
+    const gap = isTablet ? 4 : 2;
+    // Account for card borders (9px), connector dot inset + horizontal padding
+    const availW = Math.max(72, cardW - 20);
+    const availH = Math.max(52, cardH - 12);
     const maxByW = (availW - (cols - 1) * gap) / cols;
     const maxByH = (availH - (rows - 1) * gap) / rows;
     const iconSz = Math.max(
-      20,
+      26,
       Math.floor(Math.min(maxByW, maxByH, n === 1 ? cardH * 0.72 : cardH * 0.56))
     );
     const clusterMaxW = cols * iconSz + (cols - 1) * gap + 2;
@@ -1276,52 +1364,60 @@ export const LineMatchGame: React.FC<LineMatchGameProps> = ({ initialTopic }) =>
         onDifficultyChange={(d) => startNewBoard(topic, d, roundSeed + 1)}
       />
 
-      {/* Quick Topic Switcher (Colors | Numbers | Letters) */}
-      <View style={styles.topicBarWrap}>
-        <View style={styles.topicBar}>
-          {TOPIC_META.map((tm) => {
-            const active = tm.id === topic;
-            const meta = GAMES.find((g) => g.id === tm.gameId);
-            const isFreeTopic = meta?.isFree ?? tm.id === 'colors';
-            const lockedTopic = !isFreeTopic && !isUnlocked;
-            const sampleAvail = lockedTopic && canPlayFreeSample(tm.gameId);
+      {/* Quick Topic Switcher (shown only when multiple playable topics are available) */}
+      {(() => {
+        const visibleTopics = TOPIC_META.filter((tm) => {
+          if (tm.id === topic) return true;
+          const meta = GAMES.find((g) => g.id === tm.gameId);
+          const isFreeTopic = meta?.isFree ?? tm.id === 'colors';
+          return isFreeTopic || isUnlocked || canPlayFreeSample(tm.gameId);
+        });
+        if (visibleTopics.length <= 1) return null;
+        return (
+          <View style={styles.topicBarWrap}>
+            <View style={styles.topicBar}>
+              {visibleTopics.map((tm) => {
+                const active = tm.id === topic;
+                const meta = GAMES.find((g) => g.id === tm.gameId);
+                const isFreeTopic = meta?.isFree ?? tm.id === 'colors';
+                const sampleAvail = !isFreeTopic && !isUnlocked && canPlayFreeSample(tm.gameId);
 
-            return (
-              <TactileButton
-                key={tm.id}
-                onPress={() => {
-                  if (active) return;
-                  openGame(tm.gameId, isFreeTopic);
-                }}
-                accessibilityLabel={`Switch to ${tm.label} line matching`}
-              >
-                <View
-                  style={[
-                    styles.topicPill,
-                    active && styles.topicPillActive,
-                    { flexDirection: 'row', alignItems: 'center', gap: 5 },
-                  ]}
-                >
-                  <StoryIcon name={tm.icon} size={15} />
-                  <Text
-                    style={[
-                      styles.topicPillText,
-                      active && styles.topicPillTextActive,
-                    ]}
+                return (
+                  <TactileButton
+                    key={tm.id}
+                    onPress={() => {
+                      if (active) return;
+                      openGame(tm.gameId, isFreeTopic);
+                    }}
+                    accessibilityLabel={`Switch to ${tm.label} line matching`}
                   >
-                    {tm.label}
-                  </Text>
-                  {!active && sampleAvail ? (
-                    <StoryIcon name="gift" size={14} />
-                  ) : !active && lockedTopic ? (
-                    <StoryIcon name="lock" size={14} />
-                  ) : null}
-                </View>
-              </TactileButton>
-            );
-          })}
-        </View>
-      </View>
+                    <View
+                      style={[
+                        styles.topicPill,
+                        active && styles.topicPillActive,
+                        { flexDirection: 'row', alignItems: 'center', gap: 5 },
+                      ]}
+                    >
+                      <StoryIcon name={tm.icon} size={15} />
+                      <Text
+                        style={[
+                          styles.topicPillText,
+                          active && styles.topicPillTextActive,
+                        ]}
+                      >
+                        {tm.label}
+                      </Text>
+                      {!active && sampleAvail ? (
+                        <StoryIcon name="gift" size={14} />
+                      ) : null}
+                    </View>
+                  </TactileButton>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })()}
 
       {/* Brief encouraging instruction / celebration pill */}
       <View style={styles.captionWrap}>

@@ -543,17 +543,21 @@ export const LetterSafariGame: React.FC = () => {
     [addStar, clearNextTimer, clearPromptTimer, collectSticker, difficulty, round.target, score, won]
   );
 
-  const handleBoardTap = useCallback((item: LetterItem, idx: number) => {
-    soundEngine.unlock();
-    if (item.animal) {
-      soundEngine.playAnimalSound(item.animal);
-    } else {
-      soundEngine.playNote(NOTE_SCALE[idx % NOTE_SCALE.length]);
-    }
-    soundEngine.speakWord(`${item.letter}! ${item.letter} is for ${item.word}!`);
-    setBoardSelected(item);
-    setBoardBurstTick(Date.now());
-  }, []);
+  const handleBoardTap = useCallback(
+    (item: LetterItem, idx: number) => {
+      soundEngine.unlock();
+      if (item.animal) {
+        soundEngine.playAnimalSound(item.animal);
+        collectSticker(item.animal);
+      } else {
+        soundEngine.playNote(NOTE_SCALE[idx % NOTE_SCALE.length]);
+      }
+      soundEngine.speakWord(`${item.letter}! ${item.letter} is for ${item.word}!`);
+      setBoardSelected(item);
+      setBoardBurstTick(Date.now());
+    },
+    [collectSticker]
+  );
 
   const choiceCount = round.choices.length;
   const tileSize = isTabletLandscape
@@ -584,10 +588,12 @@ export const LetterSafariGame: React.FC = () => {
       </View>
 
       <GameHeader
-        totalSteps={ROUNDS_TO_WIN}
-        completedSteps={score}
+        totalSteps={mode === 'play' ? ROUNDS_TO_WIN : 0}
+        completedSteps={mode === 'play' ? score : 0}
         difficulty={mode === 'play' ? difficulty : undefined}
         onDifficultyChange={mode === 'play' ? startFresh : undefined}
+        centerTitle={mode === 'board' ? 'ABC Sound Board' : undefined}
+        centerIcon={mode === 'board' ? 'abc' : undefined}
       />
 
       {/* Mode Switcher Pill (Find Letter | ABC Sound Board) */}
@@ -643,21 +649,22 @@ export const LetterSafariGame: React.FC = () => {
           <TactileButton
             onPress={handleReplayPrompt}
             accessibilityLabel={`Hear prompt: ${round.target.letter} is for ${round.target.word}`}
+            style={{ maxWidth: '100%' }}
           >
             <View
               style={[
                 styles.spotlightCard,
                 isTablet && styles.spotlightCardTablet,
-                { borderColor: round.target.border },
+                { borderColor: round.target.border, maxWidth: '100%' },
               ]}
             >
               <View
                 style={[
                   styles.targetLetterBadge,
                   {
-                    width: isTablet ? 116 : 86,
-                    height: isTablet ? 116 : 86,
-                    borderRadius: isTablet ? 28 : 22,
+                    width: isTablet ? 116 : 80,
+                    height: isTablet ? 116 : 80,
+                    borderRadius: isTablet ? 28 : 20,
                     backgroundColor: round.target.bg,
                     borderColor: round.target.border,
                   },
@@ -667,7 +674,7 @@ export const LetterSafariGame: React.FC = () => {
                   style={[
                     styles.targetLetterGlyph,
                     {
-                      fontSize: isTablet ? 64 : 48,
+                      fontSize: isTablet ? 64 : 46,
                       color: round.target.text,
                     },
                   ]}
@@ -676,12 +683,12 @@ export const LetterSafariGame: React.FC = () => {
                 </Text>
               </View>
 
-              <LetterArtwork item={round.target} size={isTablet ? 124 : 90} />
+              <LetterArtwork item={round.target} size={isTablet ? 124 : 84} />
 
-              <View style={styles.spotlightCopy}>
+              <View style={[styles.spotlightCopy, { flexShrink: 1, minWidth: 0 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <StoryIcon name="speaker" size={isTablet ? 16 : 14} />
-                  <Text style={[styles.spotlightSub, isTablet && { fontSize: 15 }]}>
+                  <Text style={[styles.spotlightSub, isTablet && { fontSize: 15 }]} numberOfLines={1}>
                     Tap the letter!
                   </Text>
                 </View>
@@ -691,6 +698,8 @@ export const LetterSafariGame: React.FC = () => {
                     isTablet && { fontSize: 28 },
                     { color: round.target.text },
                   ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
                   {round.target.word}
                 </Text>
@@ -742,6 +751,7 @@ export const LetterSafariGame: React.FC = () => {
               handleBoardTap(boardSelected, Math.max(0, idx));
             }}
             accessibilityLabel={`Hear ${boardSelected.letter} is for ${boardSelected.word}`}
+            style={{ maxWidth: '100%' }}
           >
             <View
               style={[
@@ -750,26 +760,29 @@ export const LetterSafariGame: React.FC = () => {
                 {
                   backgroundColor: boardSelected.bg,
                   borderColor: boardSelected.border,
+                  maxWidth: '100%',
                 },
               ]}
             >
               <Text
                 style={[
                   styles.boardBigLetter,
-                  { fontSize: isTablet ? 62 : 46, color: boardSelected.text },
+                  { fontSize: isTablet ? 62 : 42, color: boardSelected.text },
                 ]}
               >
                 {boardSelected.letter}
                 {boardSelected.letter.toLowerCase()}
               </Text>
-              <LetterArtwork item={boardSelected} size={isTablet ? 90 : 68} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <StoryIcon name="speaker" size={isTablet ? 24 : 19} />
+              <LetterArtwork item={boardSelected} size={isTablet ? 90 : 62} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, minWidth: 0 }}>
+                <StoryIcon name="speaker" size={isTablet ? 24 : 18} />
                 <Text
                   style={[
                     styles.boardWord,
-                    { fontSize: isTablet ? 28 : 21, color: boardSelected.text },
+                    { fontSize: isTablet ? 28 : 19, color: boardSelected.text, flexShrink: 1 },
                   ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
                   {boardSelected.word}!
                 </Text>

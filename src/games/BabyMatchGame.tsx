@@ -1,6 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Image,
+  ImageSourcePropType,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { STORYBOOK_ASSETS } from '../assets/assetMap';
+import {
+  AnimatedZooAnimal,
+  getAnimalWeight,
+} from '../components/AnimatedZooAnimal';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import {
   DraggablePiece,
@@ -11,6 +23,7 @@ import {
 } from '../components/DraggablePiece';
 import { GameHeader } from '../components/GameHeader';
 import { StarIcon } from '../components/JungleArt';
+import { SnapBurst } from '../components/SnapBurst';
 import {
   ExhibitAnimalKind,
   ZooExhibitAnimalSvg,
@@ -22,24 +35,59 @@ import { COLORS, Difficulty, getAnimalDisplayName } from '../theme';
 import { makeInstantTapProps } from '../utils/webTouch';
 
 interface NurserySet {
+  backdrop: ImageSourcePropType;
   animals: ExhibitAnimalKind[];
-  cushionBg: string[];
+  cushionBorder: string[];
 }
 
 const NURSERY_SETS: NurserySet[] = [
   {
-    animals: ['elephant', 'giraffe', 'monkey', 'lion'],
-    cushionBg: ['#DDF6FF', '#FFF3C4', '#DCFAD8', '#FFE4D6'],
+    backdrop: STORYBOOK_ASSETS.bgSavanna,
+    animals: ['elephant', 'giraffe', 'lion', 'zebra'],
+    cushionBorder: ['#4D8EB5', '#C68A2E', '#D17838', '#7B679E'],
   },
   {
-    animals: ['panda', 'whale', 'hippo', 'tiger'],
-    cushionBg: ['#DCFAD8', '#DDF6FF', '#EFE2FF', '#FFE6CC'],
+    backdrop: STORYBOOK_ASSETS.bgClearing,
+    animals: ['gorilla', 'monkey', 'toucan', 'frog'],
+    cushionBorder: ['#5A8B46', '#B36F2E', '#D19324', '#4B9650'],
   },
   {
-    animals: ['zebra', 'turtle', 'gorilla', 'flamingo'],
-    cushionBg: ['#F2F6FF', '#D9FAF0', '#E4F5DC', '#FFE3F0'],
+    backdrop: STORYBOOK_ASSETS.bgSanctuary,
+    animals: ['panda', 'hippo', 'tiger', 'flamingo'],
+    cushionBorder: ['#4C8A56', '#8464B0', '#C97030', '#C95884'],
+  },
+  {
+    backdrop: STORYBOOK_ASSETS.bgAquarium,
+    animals: ['whale', 'turtle', 'octopus', 'clownfish'],
+    cushionBorder: ['#2E7EA8', '#3F966D', '#8C5DB5', '#D46B38'],
+  },
+  {
+    backdrop: STORYBOOK_ASSETS.bgArctic,
+    animals: ['polarbear', 'penguin', 'seal', 'puffin'],
+    cushionBorder: ['#4C88B0', '#3E6E9E', '#5E8A9E', '#C46C3C'],
+  },
+  {
+    backdrop: STORYBOOK_ASSETS.bgFarm,
+    animals: ['cow', 'pig', 'duck', 'sheep'],
+    cushionBorder: ['#8A5B32', '#C96588', '#C99622', '#6B8C52'],
   },
 ];
+
+// Animals with dedicated studio "Baby <X>" and "Mama and Baby <X>" ElevenLabs clips
+const MAMA_BABY_VOICE_SET = new Set<ExhibitAnimalKind>([
+  'elephant',
+  'flamingo',
+  'giraffe',
+  'gorilla',
+  'hippo',
+  'lion',
+  'monkey',
+  'panda',
+  'tiger',
+  'turtle',
+  'whale',
+  'zebra',
+]);
 
 const HeartSvg: React.FC<{ size: number }> = ({ size }) => (
   <Svg width={size} height={size} viewBox="0 0 40 40">
@@ -105,9 +153,8 @@ const SnuggleHeartPop: React.FC<{ size: number }> = ({ size }) => {
 
 /**
  * Mama & Baby Zoo Nursery (Full Zoo Pack):
- * Reunite tiny baby zoo animals (wearing adorable heart bibs!) with their smiling Mamas!
- * - Awards animal stickers to the Zoo Sticker Album on every match.
- * - Warm studio neural voice ("Baby Elephant!" -> "Mama and Baby Elephant!").
+ * Reunite tiny baby zoo animals (wearing adorable heart bibs!) with their smiling Mamas
+ * across all 6 watercolor storybook habitats and all 24 zoo animals!
  */
 export const BabyMatchGame: React.FC = () => {
   const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
@@ -118,6 +165,7 @@ export const BabyMatchGame: React.FC = () => {
   );
   const [setIdx, setSetIdx] = useState(0);
   const [matched, setMatched] = useState<ExhibitAnimalKind[]>([]);
+  const [burstMap, setBurstMap] = useState<Record<string, number>>({});
   const [babyOrder, setBabyOrder] = useState<ExhibitAnimalKind[]>(() => {
     const d = getSavedDifficulty('baby-match');
     const cnt = d === 1 ? 2 : d === 2 ? 3 : 4;
@@ -149,6 +197,7 @@ export const BabyMatchGame: React.FC = () => {
       const cnt = nextDiff === 1 ? 2 : nextDiff === 2 ? 3 : 4;
       setSetIdx(nextIdx);
       setMatched([]);
+      setBurstMap({});
       setBabyOrder(shuffle(nextSet.animals.slice(0, cnt)));
       setSelectedBaby(null);
       setHoveredMama(null);
@@ -172,23 +221,33 @@ export const BabyMatchGame: React.FC = () => {
         soundEngine.playWin();
         addStar(1);
         setWon(true);
-      }, 620);
+      }, 1450);
       return () => clearTimeout(t);
     }
   }, [matched.length, activeAnimals.length, addStar]);
+
+  const speakReunion = useCallback((animal: ExhibitAnimalKind) => {
+    const displayName = getAnimalDisplayName(animal);
+    if (MAMA_BABY_VOICE_SET.has(animal)) {
+      soundEngine.speakWord(`Mama and Baby ${displayName}!`);
+    } else {
+      soundEngine.speakWord(`Yes! ${displayName}!`);
+    }
+  }, []);
 
   const reuniteBaby = useCallback(
     (animal: ExhibitAnimalKind) => {
       soundEngine.playMatch();
       soundEngine.playAnimalSound(animal);
-      soundEngine.speakWord(`Mama and Baby ${getAnimalDisplayName(animal)}!`);
+      speakReunion(animal);
       collectSticker(animal);
       setSelectedBaby(null);
       setHoveredMama(null);
       setHintMama(null);
+      setBurstMap((prev) => ({ ...prev, [animal]: Date.now() }));
       setMatched((prev) => (prev.includes(animal) ? prev : [...prev, animal]));
     },
-    [collectSticker]
+    [collectSticker, speakReunion]
   );
 
   const handleDragMove = useCallback(
@@ -250,15 +309,23 @@ export const BabyMatchGame: React.FC = () => {
         if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
         return;
       }
-      soundEngine.speakWord(`Baby ${getAnimalDisplayName(animal)}!`);
+      const displayName = getAnimalDisplayName(animal);
+      if (MAMA_BABY_VOICE_SET.has(animal)) {
+        soundEngine.speakWord(`Baby ${displayName}!`);
+      } else {
+        soundEngine.playAnimalSound(animal);
+        soundEngine.speakWord(`${displayName}!`);
+      }
       setSelectedBaby(animal);
-      setHintMama(animal);
-      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
-      hintTimerRef.current = setTimeout(() => {
-        setHintMama((prev) => (prev === animal ? null : prev));
-      }, 1100);
+      if (difficulty <= 2) {
+        setHintMama(animal);
+        if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = setTimeout(() => {
+          setHintMama((prev) => (prev === animal ? null : prev));
+        }, 1100);
+      }
     },
-    [selectedBaby]
+    [difficulty, selectedBaby]
   );
 
   const handleMamaTap = useCallback(
@@ -266,7 +333,8 @@ export const BabyMatchGame: React.FC = () => {
       soundEngine.unlock();
       if (matched.includes(animal)) {
         soundEngine.playAnimalSound(animal);
-        soundEngine.speakWord(`Mama and Baby ${getAnimalDisplayName(animal)}!`);
+        speakReunion(animal);
+        setBurstMap((prev) => ({ ...prev, [animal]: Date.now() }));
         return;
       }
       if (selectedBaby === animal) {
@@ -283,30 +351,49 @@ export const BabyMatchGame: React.FC = () => {
         soundEngine.speakWord(getAnimalDisplayName(animal));
       }
     },
-    [matched, selectedBaby, reuniteBaby]
+    [matched, selectedBaby, reuniteBaby, speakReunion]
   );
 
+  const isThree = pairCount === 3;
   const isFour = pairCount === 4;
   const isPhoneFourGrid = isFour && !isTablet;
+  const isPhoneThree = isThree && !isTablet;
+
   const mamaSize = isFour
     ? isTabletLandscape
       ? 122
       : isTablet
       ? 110
-      : 92
+      : 86
+    : isPhoneThree
+    ? 74
     : isTabletLandscape
     ? 148
     : isTablet
     ? 136
-    : 98;
-  const babySize = isPhoneFourGrid ? 58 : Math.round(mamaSize * 0.64);
+    : 102;
+  const babySize = isPhoneFourGrid
+    ? 54
+    : isPhoneThree
+    ? 48
+    : Math.round(mamaSize * 0.64);
   const babyTrayTile = isPhoneFourGrid
     ? babySize + 14
     : babySize + (isTablet ? 26 : 16);
-  const bibSize = Math.max(20, Math.round(babySize * 0.36));
+  const bibSize = Math.max(18, Math.round(babySize * 0.36));
 
   return (
     <View style={styles.container}>
+      {/* Full-bleed hand-painted watercolor world backdrop */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Image
+          source={currentSet.backdrop}
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="cover"
+        />
+        <View style={styles.backdropVeil} />
+      </View>
+
       <GameHeader
         totalSteps={activeAnimals.length}
         completedSteps={matched.length}
@@ -324,11 +411,12 @@ export const BabyMatchGame: React.FC = () => {
             : null,
         ]}
       >
-        {/* Frameless Leafy Meadow Mama Cushions */}
+        {/* Warm Storybook Nursery Pillows */}
         <View
           style={[
             styles.nurseryRow,
             isTablet && { gap: 18 },
+            isPhoneThree && { gap: 7 },
             isPhoneFourGrid && styles.nurseryGridPhone,
           ]}
         >
@@ -337,8 +425,10 @@ export const BabyMatchGame: React.FC = () => {
             const isGlow =
               hoveredMama === animal ||
               hintMama === animal ||
-              selectedBaby === animal;
+              (selectedBaby === animal && difficulty <= 2);
             const mamaTap = makeInstantTapProps(() => handleMamaTap(animal));
+            const borderAccent =
+              currentSet.cushionBorder[idx % currentSet.cushionBorder.length];
 
             return (
               <Pressable
@@ -346,7 +436,7 @@ export const BabyMatchGame: React.FC = () => {
                 onPress={mamaTap.onPress}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={`Mama ${animal}`}
+                accessibilityLabel={`Mama ${getAnimalDisplayName(animal)}`}
                 style={[
                   isPhoneFourGrid ? styles.mamaCellPhoneGrid : { flex: 1 },
                   mamaTap.webStyle,
@@ -361,8 +451,9 @@ export const BabyMatchGame: React.FC = () => {
                   style={[
                     styles.mamaCushion,
                     isPhoneFourGrid && styles.mamaCushionPhoneGrid,
+                    isPhoneThree && styles.mamaCushionPhoneThree,
                     {
-                      backgroundColor: currentSet.cushionBg[idx % currentSet.cushionBg.length],
+                      borderColor: borderAccent,
                       borderRadius: isTablet ? 34 : 24,
                     },
                     isGlow && styles.mamaCushionGlow,
@@ -370,24 +461,50 @@ export const BabyMatchGame: React.FC = () => {
                   ]}
                 >
                   <View style={styles.mamaPairRow}>
-                    <ZooExhibitAnimalSvg animal={animal} size={mamaSize} />
+                    <AnimatedZooAnimal
+                      state={isReunited ? 'celebrate' : 'idle'}
+                      size={mamaSize}
+                      seed={idx + 1}
+                      weight={getAnimalWeight(animal)}
+                      silentTap
+                    >
+                      <ZooExhibitAnimalSvg animal={animal} size={mamaSize} />
+                    </AnimatedZooAnimal>
                     {isReunited && (
                       <View
                         style={[
                           styles.snuggledBaby,
-                          isPhoneFourGrid && { marginLeft: -16 },
+                          isPhoneFourGrid && { marginLeft: -18 },
+                          isPhoneThree && { marginLeft: -22 },
                         ]}
                       >
-                        <ZooExhibitAnimalSvg
-                          animal={animal}
-                          size={Math.round(babySize * 0.92)}
-                        />
+                        <AnimatedZooAnimal
+                          state="celebrate"
+                          size={Math.round(babySize * 0.9)}
+                          seed={idx + 9}
+                          weight="light"
+                          silentTap
+                        >
+                          <ZooExhibitAnimalSvg
+                            animal={animal}
+                            size={Math.round(babySize * 0.9)}
+                          />
+                        </AnimatedZooAnimal>
                         <View style={styles.snuggledBib} pointerEvents="none">
-                          <BabyBibBadgeSvg size={Math.round(bibSize * 0.85)} />
+                          <BabyBibBadgeSvg size={Math.round(bibSize * 0.84)} />
                         </View>
                       </View>
                     )}
                   </View>
+
+                  {burstMap[animal] && (
+                    <View style={styles.burstOverlay} pointerEvents="none">
+                      <SnapBurst
+                        key={burstMap[animal]}
+                        size={isTablet ? 132 : 98}
+                      />
+                    </View>
+                  )}
 
                   {isReunited && (
                     <View style={styles.heartBadge} pointerEvents="none">
@@ -412,7 +529,7 @@ export const BabyMatchGame: React.FC = () => {
             isTablet && styles.babyDockTablet,
           ]}
         >
-          {babyOrder.map((animal) => {
+          {babyOrder.map((animal, idx) => {
             const isReunited = matched.includes(animal);
             const isSelected = selectedBaby === animal;
             return (
@@ -431,12 +548,20 @@ export const BabyMatchGame: React.FC = () => {
                     onTap={() => handleBabyTap(animal)}
                   >
                     <View style={styles.babyPieceWrap}>
-                      <ZooExhibitAnimalSvg
-                        animal={animal}
+                      <AnimatedZooAnimal
+                        state="idle"
                         size={babySize}
-                        stickerRim
-                        highlighted={isSelected}
-                      />
+                        seed={idx + 15}
+                        weight="light"
+                        silentTap
+                      >
+                        <ZooExhibitAnimalSvg
+                          animal={animal}
+                          size={babySize}
+                          stickerRim
+                          highlighted={isSelected}
+                        />
+                      </AnimatedZooAnimal>
                       <View style={styles.babyBibOverlay} pointerEvents="none">
                         <BabyBibBadgeSvg size={bibSize} />
                       </View>
@@ -461,6 +586,14 @@ export const BabyMatchGame: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  backdropVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255, 250, 236, 0.22)',
   },
   playArea: {
     flex: 1,
@@ -501,16 +634,16 @@ const styles = StyleSheet.create({
   mamaCushion: {
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(255, 250, 238, 0.92)',
     paddingVertical: 16,
     paddingHorizontal: 6,
     borderWidth: 3.5,
-    borderColor: 'rgba(74, 53, 37, 0.24)',
     borderBottomWidth: 7,
     position: 'relative',
     minHeight: 152,
     shadowColor: '#4A3525',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.18,
     shadowRadius: 10,
     elevation: 5,
   },
@@ -519,13 +652,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 4,
   },
+  mamaCushionPhoneThree: {
+    minHeight: 132,
+    paddingVertical: 12,
+    paddingHorizontal: 2,
+  },
   mamaCushionGlow: {
     borderColor: COLORS.sunGold,
-    backgroundColor: '#FFF3B0',
+    backgroundColor: '#FFF5C2',
     transform: [{ scale: 1.05 }],
   },
   mamaCushionReunited: {
     borderColor: COLORS.hibiscus,
+    backgroundColor: '#FFF8F2',
     borderWidth: 4,
   },
   mamaPairRow: {
@@ -543,6 +682,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 4,
   },
+  burstOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+  },
   heartBadge: {
     position: 'absolute',
     top: -12,
@@ -559,7 +708,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-evenly',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(232, 193, 134, 0.92)',
+    backgroundColor: 'rgba(232, 193, 134, 0.94)',
     borderRadius: 40,
     borderWidth: 3.5,
     borderColor: COLORS.woodBorder,

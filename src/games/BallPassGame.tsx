@@ -10,7 +10,24 @@ import { Difficulty, getAnimalDisplayName } from '../theme';
 import { ExhibitAnimalKind } from '../components/ZooExhibitAnimals';
 import { drawCanvasStar } from '../utils/canvasIcons';
 
-const GOAL_ANIMALS: ExhibitAnimalKind[] = ['lion', 'elephant', 'giraffe', 'panda'];
+const GOAL_ANIMALS: ExhibitAnimalKind[] = [
+  'lion',
+  'elephant',
+  'giraffe',
+  'panda',
+  'monkey',
+  'zebra',
+  'hippo',
+  'tiger',
+  'penguin',
+  'polarbear',
+  'cow',
+  'pig',
+  'duck',
+  'sheep',
+  'frog',
+  'toucan',
+];
 const GOALS_TO_WIN = 4;
 const INK = '#5C4432';
 
@@ -475,7 +492,9 @@ export const BallPassGame: React.FC = () => {
   );
   const [roundSeed, setRoundSeed] = useState(0);
   const [goalsScored, setGoalsScored] = useState(0);
-  const [targetGoalIdx, setTargetGoalIdx] = useState(1);
+  const [targetGoalIdx, setTargetGoalIdx] = useState(() =>
+    getSavedDifficulty('ball-pass') === 1 ? 0 : 1
+  );
   const [won, setWon] = useState(false);
 
   const [fieldSize, setFieldSize] = useState({
@@ -737,6 +756,7 @@ export const BallPassGame: React.FC = () => {
       const animal = activeGoalRef.current.animal;
       const goalId = activeGoalRef.current.id;
 
+      clearTimers();
       soundEngine.playGoalCheer();
       soundEngine.speakWord(`Goal! ${getAnimalDisplayName(animal)}!`);
       const sfxT = setTimeout(() => soundEngine.playAnimalSound(animal), 160);
@@ -752,7 +772,6 @@ export const BallPassGame: React.FC = () => {
       const nextScored = goalsScoredRef.current + 1;
       setGoalsScored(nextScored);
 
-      clearTimers();
       advanceTimerRef.current = setTimeout(() => {
         advanceTarget(nextScored);
       }, 900);
@@ -1332,7 +1351,10 @@ export const BallPassGame: React.FC = () => {
 
       if (diff === 3 && !wonRef.current) {
         p.swayTime += dt;
-        const maxSway = Math.min(68, f.w * 0.1);
+        const goalW = isTabletRef.current ? 146 : 108;
+        const centerSpacing = f.w * 0.3;
+        const safeGap = Math.max(6, centerSpacing - goalW - 6);
+        const maxSway = Math.min(68, f.w * 0.1, safeGap);
         p.goalSwayOffsetPx = Math.sin(p.swayTime * 1.15) * maxSway;
       } else {
         p.goalSwayOffsetPx = 0;

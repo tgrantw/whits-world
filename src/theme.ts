@@ -148,7 +148,7 @@ export const GAMES: GameMeta[] = [
     id: 'zoo-playground',
     title: 'Zoo Playground',
     subtitle: 'Play with stickers!',
-    benefit: 'Open-ended 4-world animal sandbox & photo card',
+    benefit: 'Open-ended 6-world animal sandbox & photo card',
     category: 'action',
     isFree: true,
     plaqueBg: '#C5E9B4',
