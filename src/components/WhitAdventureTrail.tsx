@@ -19,6 +19,9 @@ import { COLORS, GAMES, getAnimalDisplayName } from '../theme';
 import {
   ADVENTURE_BONUS_TREATS,
   getStoryPageBeat,
+  STORY_FINALE_LINE_1,
+  STORY_FINALE_LINE_2,
+  STORY_FINALE_NARRATION,
 } from '../utils/adventureBuilder';
 import { AnimatedZooAnimal, getAnimalWeight } from './AnimatedZooAnimal';
 import { HomeIcon, PlayNextIcon, SoundIcon, StarIcon } from './JungleArt';
@@ -111,11 +114,11 @@ const PageCornerFlourish: React.FC<{ corner: 'tl' | 'tr' | 'bl' | 'br' }> =
 /**
  * Play with Whit! — Interactive 3-Page Hardcover Picture Storybook.
  * - Opens on a lush clothbound watercolor book cover ("Whit's Sunny Day", etc.)
- *   showing Whit wearing his equipped Toybox hat.
+ *   showing Whit wearing his equipped Toybox hat and narrating the title aloud.
  * - Turning pages animates a smooth spine-hinged parchment page sweep + synthesized
- *   paper rustle sound, leading directly into each curated zoo game!
+ *   paper rustle sound and reads each short story page aloud with ElevenLabs studio narration.
  * - Returning from a completed game physically turns the page to the next chapter
- *   and culminates on a two-page golden "The End!" celebration spread.
+ *   and culminates on a narrated two-page golden "The End!" celebration spread.
  */
 export const WhitAdventureTrail: React.FC = () => {
   const {
@@ -168,6 +171,7 @@ export const WhitAdventureTrail: React.FC = () => {
     Math.min(width - 64, 920)
   );
   const [isTurning, setIsTurning] = useState(false);
+  const [isNarrating, setIsNarrating] = useState(false);
   const [burstTick, setBurstTick] = useState<number | null>(null);
 
   // Animations (100% useNativeDriver: true for buttery 60fps on iPad Safari WebKit)
@@ -179,6 +183,7 @@ export const WhitAdventureTrail: React.FC = () => {
 
   const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const narrateEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoTurnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAdventureIdRef = useRef<string | null>(activeAdventure?.id ?? null);
   const lastProgressKeyRef = useRef<string>('');
@@ -192,15 +197,34 @@ export const WhitAdventureTrail: React.FC = () => {
       clearTimeout(voiceTimerRef.current);
       voiceTimerRef.current = null;
     }
+    if (narrateEndTimerRef.current) {
+      clearTimeout(narrateEndTimerRef.current);
+      narrateEndTimerRef.current = null;
+    }
     if (autoTurnTimerRef.current) {
       clearTimeout(autoTurnTimerRef.current);
       autoTurnTimerRef.current = null;
     }
+    setIsNarrating(false);
   }, []);
 
   useEffect(() => {
-    return () => clearPendingTimers();
+    soundEngine.warmStorySprite();
+    return () => {
+      clearPendingTimers();
+      soundEngine.stopVoice();
+    };
   }, [clearPendingTimers]);
+
+  useEffect(() => {
+    if (isMuted) {
+      if (narrateEndTimerRef.current) {
+        clearTimeout(narrateEndTimerRef.current);
+        narrateEndTimerRef.current = null;
+      }
+      setIsNarrating(false);
+    }
+  }, [isMuted]);
 
   const unlockedHatMeta = useMemo(() => {
     if (!latestUnlockedAccessory) return null;
@@ -210,50 +234,93 @@ export const WhitAdventureTrail: React.FC = () => {
   const wearingUnlockedHat =
     Boolean(unlockedHatMeta) && whitAccessory === unlockedHatMeta?.id;
 
-  // Speak a warm bundled ElevenLabs Laura voice cue for the visible page
+  const playNarration = useCallback(
+    (phrases: string[], followUpWord?: string | null) => {
+      if (narrateEndTimerRef.current) {
+        clearTimeout(narrateEndTimerRef.current);
+        narrateEndTimerRef.current = null;
+      }
+      soundEngine.warmStorySprite();
+      const durMs = soundEngine.speakStorySequence(phrases, { gapSec: 0.045 });
+      if (followUpWord) {
+        soundEngine.speakWord(followUpWord, { queue: true, minGapSec: 0.18 });
+      }
+      if (durMs > 0) {
+        setIsNarrating(true);
+        const totalHighlightMs = durMs + (followUpWord ? 1850 : 220);
+        narrateEndTimerRef.current = setTimeout(() => {
+          narrateEndTimerRef.current = null;
+          setIsNarrating(false);
+        }, totalHighlightMs);
+      } else {
+        setIsNarrating(false);
+      }
+    },
+    []
+  );
+
+  const speakCoverTitle = useCallback(
+    (title: string, immediate = false) => {
+      if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+      const run = () => {
+        if (immediate) soundEngine.unlock();
+        playNarration([title]);
+      };
+      if (immediate) {
+        run();
+      } else {
+        voiceTimerRef.current = setTimeout(run, 260);
+      }
+    },
+    [playNarration]
+  );
+
+  // Read aloud the studio ElevenLabs picture-book narration for the visible page!
   const speakPageCue = useCallback(
-    (pageIdx: number, isAfterFinish: boolean) => {
+    (pageIdx: number, _isAfterFinish: boolean, immediate = false) => {
       if (!activeAdventure) return;
       if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
 
-      voiceTimerRef.current = setTimeout(() => {
+      const run = () => {
+        if (immediate) soundEngine.unlock();
+
         if (pageIdx >= activeAdventure.stops.length) {
-          if (latestUnlockedAccessory) {
-            soundEngine.speakWord('New hat unlocked!', { queue: true, minGapSec: 0.14 });
-          } else if (activeAdventure.bonusSticker) {
-            soundEngine.speakWord('New friend found!', { queue: true, minGapSec: 0.14 });
-          } else {
-            soundEngine.speakWord('Amazing job! You earned a star!', {
-              queue: true,
-              minGapSec: 0.14,
-            });
-          }
+          const bonusCue = latestUnlockedAccessory ? 'New hat unlocked!' : null;
+          playNarration([STORY_FINALE_NARRATION], bonusCue);
           return;
         }
+
         const stop = activeAdventure.stops[pageIdx];
         if (!stop) return;
         const beat = getStoryPageBeat(stop.gameId, pageIdx);
-        const lead = isAfterFinish
-          ? pageIdx === 1
-            ? 'Great job!'
-            : 'Amazing job!'
-          : 'Hi friend!';
-        soundEngine.speakWord(`${lead} ${beat.friendName}! Let's play!`, {
-          queue: true,
-          minGapSec: 0.12,
-        });
-      }, 240);
+        const isDone = activeAdventure.completedStops.includes(pageIdx);
+        if (isDone) {
+          playNarration([beat.doneLine]);
+        } else {
+          playNarration([beat.openerLine, beat.bodyNarration]);
+        }
+      };
+
+      if (immediate) {
+        run();
+      } else {
+        voiceTimerRef.current = setTimeout(run, 200);
+      }
     },
-    [activeAdventure, latestUnlockedAccessory]
+    [activeAdventure, latestUnlockedAccessory, playNarration]
   );
 
   // Trigger a physical spine-hinged parchment page turn to any allowed page index (0..3)
   const animatePageTurn = useCallback(
     (targetPage: number, direction: 'forward' | 'backward', afterWin = false) => {
       if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
+      if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+      if (narrateEndTimerRef.current) clearTimeout(narrateEndTimerRef.current);
 
       soundEngine.unlock();
+      soundEngine.stopVoice();
       soundEngine.playPageTurn();
+      setIsNarrating(false);
       setIsTurning(true);
 
       const startVal = direction === 'forward' ? 0 : 1;
@@ -300,7 +367,7 @@ export const WhitAdventureTrail: React.FC = () => {
     lastAdventureIdRef.current = activeAdventure.id;
 
     if (isBrandNewBook && activeAdventure.completedStops.length === 0 && activeAdventure.walkFromIndex === null) {
-      // Fresh clothbound book arrives gently onto screen!
+      // Fresh clothbound book arrives gently onto screen & reads its title aloud!
       setIsTurning(false);
       setDisplayedPage(0);
       setViewPhase('cover');
@@ -312,12 +379,7 @@ export const WhitAdventureTrail: React.FC = () => {
         tension: 95,
         useNativeDriver: true,
       }).start();
-      voiceTimerRef.current = setTimeout(() => {
-        soundEngine.speakWord("Hi friend! Let's play!", {
-          queue: true,
-          minGapSec: 0.14,
-        });
-      }, 320);
+      speakCoverTitle(activeAdventure.title, false);
       return;
     }
 
@@ -344,6 +406,7 @@ export const WhitAdventureTrail: React.FC = () => {
     bookAppearAnim,
     clearPendingTimers,
     coverFlipAnim,
+    speakCoverTitle,
     speakPageCue,
   ]);
 
@@ -386,8 +449,12 @@ export const WhitAdventureTrail: React.FC = () => {
   // Open the closed hardcover book into Page 1 with a smooth animated cover swing + page sound!
   const handleOpenBook = useCallback(() => {
     if (viewPhase !== 'cover' || isTurning) return;
+    if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+    if (narrateEndTimerRef.current) clearTimeout(narrateEndTimerRef.current);
     soundEngine.unlock();
+    soundEngine.stopVoice();
     soundEngine.playPageTurn();
+    setIsNarrating(false);
     setIsTurning(true);
     coverFlipAnim.setValue(0);
 
@@ -591,7 +658,37 @@ export const WhitAdventureTrail: React.FC = () => {
     </View>
   );
 
-  /** Seamless classic picture-book serif prose with an illuminated golden first letter */
+  /** Tactile storybook "Read Aloud" pill button with warm golden active glow while narrating */
+  const renderReadAloudPill = (compact = false) => (
+    <Pressable
+      onPress={() => speakPageCue(displayedPage, false, true)}
+      accessibilityRole="button"
+      accessibilityLabel="Read this story page aloud"
+      style={[
+        styles.readAloudBtn,
+        compact && styles.readAloudBtnCompact,
+        isNarrating && styles.readAloudBtnActive,
+      ]}
+    >
+      <SoundIcon
+        muted={isMuted}
+        size={compact ? 14 : 15}
+        color={isNarrating ? '#6E3E05' : COLORS.woodDark}
+      />
+      {!compact && (
+        <Text
+          style={[
+            styles.readAloudText,
+            isNarrating && styles.readAloudTextActive,
+          ]}
+        >
+          {isNarrating ? 'Reading...' : 'Read Aloud'}
+        </Text>
+      )}
+    </Pressable>
+  );
+
+  /** Seamless classic picture-book serif prose with an illuminated golden first letter (tap to read aloud!) */
   const renderStoryProse = (
     mainLine: string,
     subLine: string,
@@ -601,7 +698,16 @@ export const WhitAdventureTrail: React.FC = () => {
     const restLine = mainLine.slice(1);
 
     return (
-      <View style={[styles.storyCopyBox, compact && styles.storyCopyBoxCompact]}>
+      <Pressable
+        onPress={() => speakPageCue(displayedPage, false, true)}
+        accessibilityRole="button"
+        accessibilityLabel="Tap story words to hear page read aloud"
+        style={[
+          styles.storyCopyBox,
+          compact && styles.storyCopyBoxCompact,
+          isNarrating && styles.storyCopyBoxNarrating,
+        ]}
+      >
         <Text
           style={[
             styles.storyLeadText,
@@ -626,7 +732,7 @@ export const WhitAdventureTrail: React.FC = () => {
         >
           {subLine}
         </Text>
-      </View>
+      </Pressable>
     );
   };
 
@@ -950,6 +1056,7 @@ export const WhitAdventureTrail: React.FC = () => {
                         <Text style={styles.finalePageRibbonText}>THE END!</Text>
                         <StoryIcon name="sparkle" size={15} />
                       </View>
+                      {renderReadAloudPill()}
                     </View>
 
                     <View style={styles.finaleWhitCenter}>
@@ -982,10 +1089,7 @@ export const WhitAdventureTrail: React.FC = () => {
                       )}
                     </View>
 
-                    {renderStoryProse(
-                      'Hooray! Whit found the golden treasure chest and made a brand-new friend!',
-                      'What a wonderful day in Whit’s World!'
-                    )}
+                    {renderStoryProse(STORY_FINALE_LINE_1, STORY_FINALE_LINE_2)}
 
                     <View style={styles.trophyStrip}>
                       {activeAdventure.stops.map((stop, idx) => {
@@ -1183,14 +1287,7 @@ export const WhitAdventureTrail: React.FC = () => {
                             {activePageBeat.chapterTag}
                           </Text>
                         </View>
-                        <Pressable
-                          onPress={() => speakPageCue(displayedPage, false)}
-                          accessibilityRole="button"
-                          accessibilityLabel="Hear Whit cheer for this page"
-                          style={styles.pageVoiceBtn}
-                        >
-                          <SoundIcon muted={isMuted} size={15} color={COLORS.woodDark} />
-                        </Pressable>
+                        {renderReadAloudPill()}
                       </View>
 
                       {renderIllustratedScene(
@@ -1458,10 +1555,13 @@ export const WhitAdventureTrail: React.FC = () => {
                 /* PHONE "THE END!" GOLDEN PAGE */
                 <View style={styles.phoneContentStack}>
                   <View style={styles.phoneTopRow}>
-                    <View style={styles.finalePageRibbon}>
-                      <StoryIcon name="medal" size={16} />
-                      <Text style={styles.finalePageRibbonText}>THE END!</Text>
-                      <StoryIcon name="sparkle" size={15} />
+                    <View style={styles.phoneMetaLeftRow}>
+                      <View style={styles.finalePageRibbon}>
+                        <StoryIcon name="medal" size={16} />
+                        <Text style={styles.finalePageRibbonText}>THE END!</Text>
+                        <StoryIcon name="sparkle" size={15} />
+                      </View>
+                      {renderReadAloudPill(true)}
                     </View>
                     {renderPageBookmarkBar()}
                   </View>
@@ -1484,11 +1584,7 @@ export const WhitAdventureTrail: React.FC = () => {
                     />
                   </View>
 
-                  {renderStoryProse(
-                    'Hooray! Whit found the golden treasure chest and made a new friend!',
-                    'What a wonderful day in Whit’s World!',
-                    true
-                  )}
+                  {renderStoryProse(STORY_FINALE_LINE_1, STORY_FINALE_LINE_2, true)}
 
                   <View style={styles.bonusStarsPill}>
                     <View style={styles.bonusChestMini}>
@@ -1565,10 +1661,13 @@ export const WhitAdventureTrail: React.FC = () => {
                 activePageBeat && (
                   <View style={styles.phoneContentStack}>
                     <View style={styles.phoneTopRow}>
-                      <View style={styles.chapterPill}>
-                        <Text style={styles.chapterPillText}>
-                          PAGE {displayedPage + 1} OF 3
-                        </Text>
+                      <View style={styles.phoneMetaLeftRow}>
+                        <View style={styles.chapterPill}>
+                          <Text style={styles.chapterPillText}>
+                            PAGE {displayedPage + 1} OF 3
+                          </Text>
+                        </View>
+                        {renderReadAloudPill(true)}
                       </View>
                       {renderPageBookmarkBar()}
                     </View>
@@ -2232,6 +2331,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  readAloudBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFF4D2',
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: '#C48F3A',
+    borderBottomWidth: 3.5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  readAloudBtnCompact: {
+    width: 30,
+    height: 30,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    justifyContent: 'center',
+  },
+  readAloudBtnActive: {
+    backgroundColor: '#FFE074',
+    borderColor: '#A8620B',
+  },
+  readAloudText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  readAloudTextActive: {
+    color: '#6E3E05',
+  },
+  phoneMetaLeftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   /* Interactive Bookmark Stepper on Right Page */
   bookmarkBar: {
     flexDirection: 'row',
@@ -2381,6 +2516,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 9,
     gap: 4,
+  },
+  storyCopyBoxNarrating: {
+    backgroundColor: 'rgba(255, 245, 206, 0.96)',
+    borderColor: '#C98A24',
   },
   inlineDropCap: {
     fontSize: 26,

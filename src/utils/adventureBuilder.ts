@@ -77,6 +77,11 @@ export type StoryBackdropKey =
   | 'bgFarm'
   | 'bgAdventureMap';
 
+export const STORY_FINALE_LINE_1 =
+  'Hooray! Whit found the golden treasure chest and made a brand-new friend!';
+export const STORY_FINALE_LINE_2 = 'What a wonderful day in Whit’s World!';
+export const STORY_FINALE_NARRATION = `${STORY_FINALE_LINE_1} ${STORY_FINALE_LINE_2}`;
+
 export interface StoryPageBeat {
   chapterTag: string;
   backdropKey: StoryBackdropKey;
@@ -97,8 +102,10 @@ export interface StoryPageBeat {
     | 'cow'
     | 'duck';
   friendName: string;
+  openerLine: string;
   storyLine: string;
   promptLine: string;
+  bodyNarration: string;
   doneLine: string;
 }
 
@@ -279,8 +286,10 @@ export function getStoryPageBeat(gameId: GameId, pageIndex: number): StoryPageBe
     backdropKey: spec.backdropKey,
     friendAnimal: spec.friendAnimal,
     friendName: spec.friendName,
+    openerLine: PAGE_OPENERS[safeIdx],
     storyLine: `${PAGE_OPENERS[safeIdx]} ${spec.action}`,
     promptLine: spec.promptLine,
+    bodyNarration: `${spec.action} ${spec.promptLine}`,
     doneLine: spec.doneLine,
   };
 }

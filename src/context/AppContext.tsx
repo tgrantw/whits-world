@@ -620,6 +620,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const startOrResumeAdventure = useCallback(() => {
     if (Date.now() - lastGoHomeAtRef.current < 450) return;
     soundEngine.unlock();
+    soundEngine.warmStorySprite();
     soundEngine.playPop();
 
     const cur = activeAdventureRef.current;
@@ -652,6 +653,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const shuffleAdventure = useCallback(() => {
     soundEngine.unlock();
+    soundEngine.warmStorySprite();
+    soundEngine.stopVoice();
     soundEngine.playCardFlip();
     adventureShuffleCountRef.current += 1;
     const prevIds = activeAdventureRef.current
@@ -679,6 +682,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!meta) return;
 
     soundEngine.unlock();
+    soundEngine.stopVoice();
 
     // Never let a Starter Pack toddler hit a lock mid-adventure:
     // if a planned Free Try stop was already used separately, seamlessly swap to a free round game!
@@ -734,6 +738,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     soundEngine.stopVoice();
+    soundEngine.warmStorySprite();
     const stopIdx = cur.currentIndex;
     const nextCompleted = cur.completedStops.includes(stopIdx)
       ? cur.completedStops
@@ -787,6 +792,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const startNewAdventureFromFinale = useCallback(() => {
     soundEngine.unlock();
+    soundEngine.warmStorySprite();
     soundEngine.stopVoice();
     soundEngine.playPop();
     const prevIds = activeAdventureRef.current

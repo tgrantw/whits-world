@@ -418,6 +418,181 @@ WHIT_EXCITED_OVERRIDES: dict[str, str] = {
 }
 
 
+# Dedicated Play with Whit! Interactive Picture Storybook narration clips
+# Keyed to match src/utils/adventureBuilder.ts & src/components/WhitAdventureTrail.tsx word-for-word.
+STORYBOOK_TITLES = [
+    "Whit's Sunny Day",
+    "Whit's Big Zoo Walk",
+    "Whit's Starlight Story",
+    "Whit's Rainbow Morning",
+    "Whit's Happy Picnic",
+    "Whit's Jungle Surprise",
+]
+
+STORYBOOK_OPENERS = [
+    ("One sunny morning,", "[warmly] One sunny morning..."),
+    ("Next along the path,", "[warmly] Next along the path..."),
+    ("At last, near the golden tree,", "[warmly] At last, near the golden tree..."),
+]
+
+# (key_source_matching_UI, spoken_elevenlabs_v3_text)
+STORYBOOK_GAME_BEATS: list[tuple[str, str]] = [
+    # Active page narration: action + prompt spoken seamlessly in one warm storybook take
+    (
+        "Whit met Monkey beside the wooden zoo puzzles. Can you help place each animal home?",
+        "[warmly] Whit met Monkey beside the wooden zoo puzzles. Can you help place each animal home?",
+    ),
+    (
+        "Whit found Giraffe giggling over a mixed-up picture. Let's piece the jungle puzzle together!",
+        "[warmly] Whit found Giraffe giggling over a mixed-up picture. Let's piece the jungle puzzle together!",
+    ),
+    (
+        "Whit saw little baby animals looking for their mamas. Can you reunite each baby with Mama?",
+        "[warmly] Whit saw little baby animals looking for their mamas. Can you reunite each baby with Mama?",
+    ),
+    (
+        "Whit met Cow lining up big, medium, and tiny friends. Let's sort the friends from small to tall!",
+        "[warmly] Whit met Cow lining up big, medium, and tiny friends. Let's sort the friends from small to tall!",
+    ),
+    (
+        "Whit heard giggles hiding behind the leafy green bushes! Peek inside the bushes to find matching pairs!",
+        "[playfully] Whit heard giggles hiding behind the leafy green bushes! Peek inside the bushes to find matching pairs!",
+    ),
+    (
+        "Whit spotted Toucan floating bright rainbow balloons! Can you tap the matching rainbow colors?",
+        "[warmly] Whit spotted Toucan floating bright rainbow balloons! Can you tap the matching rainbow colors?",
+    ),
+    (
+        "Whit found colorful crayons waiting on a sunlit table. Draw a path from each crayon to its match!",
+        "[warmly] Whit found colorful crayons waiting on a sunlit table. Draw a path from each crayon to its match!",
+    ),
+    (
+        "Whit heard little yellow ducks quacking by the pond! Let's count the zoo friends together: 1, 2, 3!",
+        "[warmly] Whit heard little yellow ducks quacking by the pond! Let's count the zoo friends together: one, two, three!",
+    ),
+    (
+        "Whit discovered shiny number blocks in the meadow. Connect each number to the matching group!",
+        "[warmly] Whit discovered shiny number blocks in the meadow. Connect each number to the matching group!",
+    ),
+    (
+        "Whit waved to Lion guarding the wooden ABC blocks! Can you find each friendly letter on safari?",
+        "[warmly] Whit waved to Lion guarding the wooden A, B, C blocks! Can you find each friendly letter on safari?",
+    ),
+    (
+        "Whit found alphabet letters playing hide-and-seek. Match each letter with its animal friend!",
+        "[playfully] Whit found alphabet letters playing hide-and-seek. Match each letter with its animal friend!",
+    ),
+    (
+        "Whit met Panda tracing glowing golden stars in the sand. Follow the glowing star with your finger!",
+        "[warmly] Whit met Panda tracing glowing golden stars in the sand. Follow the glowing star with your finger!",
+    ),
+    (
+        "Whit peeked into the sparkling blue reef with Whale! Pop the shiny bubbles floating up to the sun!",
+        "[playfully] Whit peeked into the sparkling blue reef with Whale! Pop the shiny bubbles floating up to the sun!",
+    ),
+    (
+        "Whit heard sweet xylophone notes ringing through the trees. Tap the colorful keys to play a happy song!",
+        "[warmly] Whit heard sweet xylophone notes ringing through the trees. Tap the colorful keys to play a happy song!",
+    ),
+    (
+        "Whit spread out a red gingham picnic blanket with Hippo! Pass yummy treats to all the hungry zoo friends!",
+        "[warmly] Whit spread out a red gingham picnic blanket with Hippo! Pass yummy treats to all the hungry zoo friends!",
+    ),
+    (
+        "Whit bounced a bright soccer ball across the sunny grass! Roll the ball to Lion and kick a big goal!",
+        "[playfully] Whit bounced a bright soccer ball across the sunny grass! Roll the ball to Lion and kick a big goal!",
+    ),
+    (
+        "Whit slid across the sparkly snow to visit Penguin! Help Penguin catch the glistening snowflakes!",
+        "[playfully] Whit slid across the sparkly snow to visit Penguin! Help Penguin catch the glistening snowflakes!",
+    ),
+    (
+        "Whit waved to a friendly zoo pal along the trail. Let's jump in and play together!",
+        "[warmly] Whit waved to a friendly zoo pal along the trail. Let's jump in and play together!",
+    ),
+]
+
+STORYBOOK_DONE_LINES: list[tuple[str, str]] = [
+    (
+        "Whit and Monkey snapped every wooden piece right into place!",
+        "[excited] Whit and Monkey snapped every wooden piece right into place!",
+    ),
+    (
+        "Hooray! Giraffe's picture puzzle looks brand new!",
+        "[excited] Hooray! Giraffe's picture puzzle looks brand new!",
+    ),
+    (
+        "Every baby animal gave Mama a big happy hug!",
+        "[warmly] Every baby animal gave Mama a big happy hug!",
+    ),
+    (
+        "Cow cheered as every zoo friend stood in line!",
+        "[excited] Cow cheered as every zoo friend stood in line!",
+    ),
+    (
+        "Peek-a-boo! Whit found every hiding friend!",
+        "[excited] Peek-a-boo! Whit found every hiding friend!",
+    ),
+    (
+        "Toucan and Whit filled the sky with bright colors!",
+        "[excited] Toucan and Whit filled the sky with bright colors!",
+    ),
+    (
+        "Every single color found its happy matching friend!",
+        "[excited] Every single color found its happy matching friend!",
+    ),
+    (
+        "Whit counted every single duck without missing one!",
+        "[excited] Whit counted every single duck without missing one!",
+    ),
+    (
+        "All the shiny numbers lined up in perfect order!",
+        "[excited] All the shiny numbers lined up in perfect order!",
+    ),
+    (
+        "Roar! Lion cheered for every letter you found!",
+        "[excited] Roar! Lion cheered for every letter you found!",
+    ),
+    (
+        "Lion smiled wide as every letter found its match!",
+        "[warmly] Lion smiled wide as every letter found its match!",
+    ),
+    (
+        "Sparkles flew everywhere from your golden trail!",
+        "[excited] Sparkles flew everywhere from your golden trail!",
+    ),
+    (
+        "Pop, pop, splash! Whale did a happy flip!",
+        "[excited] Pop, pop, splash! Whale did a happy flip!",
+    ),
+    (
+        "The whole jungle danced to your cheerful tune!",
+        "[excited] The whole jungle danced to your cheerful tune!",
+    ),
+    (
+        "Yum! Everyone had the happiest picnic in the zoo!",
+        "[excited] Yum! Everyone had the happiest picnic in the zoo!",
+    ),
+    (
+        "Goal!! Whit and Lion jumped for joy!",
+        "[excited] Goal! Whit and Lion jumped for joy!",
+    ),
+    (
+        "Brrr-illiant! Penguin caught a frosty mountain of treats!",
+        "[excited] Brilliant! Penguin caught a frosty mountain of treats!",
+    ),
+    (
+        "Whit cheered with a big happy smile!",
+        "[excited] Whit cheered with a big happy smile!",
+    ),
+]
+
+STORYBOOK_FINALE_CLIP = (
+    "Hooray! Whit found the golden treasure chest and made a brand-new friend! What a wonderful day in Whit's World!",
+    "[excited] Hooray! Whit found the golden treasure chest and made a brand-new friend! What a wonderful day in Whit's World!",
+)
+
+
 def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
     """
     Returns sprite_id -> list of (lookup_key_source, spoken_tts_text).
@@ -427,6 +602,7 @@ def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
         "colors": [],
         "numbers": [],
         "letters": [],
+        "story": [],
     }
 
     # --- CORE: animals, colors, numbers, coloring pages/tools/stickers, hats, games, UI ---
@@ -490,6 +666,17 @@ def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
         sprites["letters"].append((f"{letter} is for {word}!", f"{letter}, is for {word}!"))
         if normalize_key(word) not in seen_core:
             sprites["letters"].append((word, f"{word}!"))
+
+    # --- STORY: Play with Whit! Interactive Picture Storybook narration ---
+    for title in STORYBOOK_TITLES:
+        sprites["story"].append((title, f"[warmly] {title}!"))
+    for key_src, spoken in STORYBOOK_OPENERS:
+        sprites["story"].append((key_src, spoken))
+    for key_src, spoken in STORYBOOK_GAME_BEATS:
+        sprites["story"].append((key_src, spoken))
+    for key_src, spoken in STORYBOOK_DONE_LINES:
+        sprites["story"].append((key_src, spoken))
+    sprites["story"].append(STORYBOOK_FINALE_CLIP)
 
     # Deduplicate across sprites preserving first occurrence
     global_seen: set[str] = set()
@@ -564,8 +751,14 @@ def http_request_bytes(
         raise RuntimeError(f"HTTP {exc.code} from {url}: {body}") from exc
 
 
+def strip_inline_emotion_tag(spoken: str) -> str:
+    return re.sub(r"^\[[^\]]+\]\s*", "", spoken)
+
+
 def format_elevenlabs_text(key: str, spoken: str, model: str) -> str:
     """Add native inline emotion cue ONLY on eleven_v3 (v2 models read brackets aloud)."""
+    if spoken.startswith("["):
+        return spoken if model == "eleven_v3" else strip_inline_emotion_tag(spoken)
     if model != "eleven_v3":
         return spoken
     if key in EXCITED_CHEER_KEYS or key.startswith("yes ") or key.startswith("yum "):
@@ -600,8 +793,9 @@ def synthesize_elevenlabs_sync(cfg: TTSConfig, key: str, spoken: str, out_mp3: P
 
     if cfg.model == "eleven_v3":
         # eleven_v3 accepts discrete stability modes: 0.0 (Creative), 0.5 (Natural), 1.0 (Robust).
-        # Keep ultra-short 1-letter clips (e.g. "B!", "C!") at 0.5 (Natural) for crystal-clear articulation!
-        target_stab = 0.5 if len(spoken.strip()) <= 3 else cfg.stability
+        # Keep ultra-short 1-letter clips and warm multi-sentence storybook narrations at 0.5 (Natural)
+        # for smooth, expressive, crystal-clear storytelling articulation!
+        target_stab = 0.5 if (len(spoken.strip()) <= 3 or spoken.startswith("[")) else cfg.stability
         discrete = min((0.0, 0.5, 1.0), key=lambda x: abs(x - target_stab))
         voice_settings: dict = {"stability": discrete}
     else:
@@ -628,16 +822,17 @@ def synthesize_elevenlabs_sync(cfg: TTSConfig, key: str, spoken: str, out_mp3: P
 
 
 def synthesize_openai_sync(cfg: TTSConfig, key: str, spoken: str, out_mp3: Path) -> None:
+    clean_spoken = strip_inline_emotion_tag(spoken)
     url = "https://api.openai.com/v1/audio/speech"
     payload: dict = {
         "model": cfg.model,
         "voice": cfg.voice,
-        "input": spoken,
+        "input": clean_spoken,
         "response_format": "mp3",
         "speed": cfg.speed,
     }
     if cfg.model.startswith("gpt-4o"):
-        payload["instructions"] = build_openai_instructions(key, spoken, cfg.instructions)
+        payload["instructions"] = build_openai_instructions(key, clean_spoken, cfg.instructions)
 
     headers = {
         "Authorization": f"Bearer {cfg.api_key}",
@@ -655,7 +850,7 @@ async def synthesize_edge_async(cfg: TTSConfig, spoken: str, out_mp3: Path) -> N
             "edge-tts is not installed. Either export ELEVENLABS_API_KEY / OPENAI_API_KEY "
             "or run: pip install edge-tts"
         ) from exc
-    comm = edge_tts.Communicate(spoken, cfg.voice, rate=cfg.rate, pitch=cfg.pitch)
+    comm = edge_tts.Communicate(strip_inline_emotion_tag(spoken), cfg.voice, rate=cfg.rate, pitch=cfg.pitch)
     await comm.save(str(out_mp3))
 
 
@@ -1069,13 +1264,14 @@ async def run_full_build(cfg: TTSConfig, specs: dict[str, list[tuple[str, str]]]
         " * Each entry maps a normalized spoken phrase -> [spriteId, startSec, durationSec].",
         " */",
         "",
-        "export type VoiceSpriteId = 'core' | 'colors' | 'numbers' | 'letters';",
+        "export type VoiceSpriteId = 'core' | 'colors' | 'numbers' | 'letters' | 'story';",
         "",
         "export const VOICE_SPRITE_URLS: Record<VoiceSpriteId, string> = {",
         "  core: './audio/voice-core.mp3',",
         "  colors: './audio/voice-colors.mp3',",
         "  numbers: './audio/voice-numbers.mp3',",
         "  letters: './audio/voice-letters.mp3',",
+        "  story: './audio/voice-story.mp3',",
         "};",
         "",
         "export type VoiceClipRef = readonly [sprite: VoiceSpriteId, start: number, duration: number];",

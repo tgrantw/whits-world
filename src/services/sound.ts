@@ -220,6 +220,20 @@ class SoundEngine {
     }
   }
 
+  /** Proactively fetch & decode the dedicated ElevenLabs Storybook narration sprite on-demand */
+  public warmStorySprite(): void {
+    if (this.muted || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const id: VoiceSpriteId = 'story';
+    if (this.spriteBuffers.has(id)) return;
+    if (this.ctx) {
+      void this.getSpriteBuffer(id, this.ctx);
+    } else {
+      void this.fetchSpriteBytes(id);
+    }
+  }
+
   private stopActiveVoice(): void {
     const ctx = this.ctx;
     const now = ctx ? ctx.currentTime : 0;
@@ -1257,6 +1271,102 @@ class SoundEngine {
           this.pendingVoiceDecodes = Math.max(0, this.pendingVoiceDecodes - 1);
         }
       });
+  }
+
+  /**
+   * Plays an ordered sequence of pre-recorded ElevenLabs storybook clips seamlessly on
+   * the Web Audio timeline (e.g., page opener + story sentence & prompt).
+   * Returns the estimated playback duration in milliseconds for visual Read Aloud glow.
+   */
+  public speakStorySequence(
+    phrases: string[],
+    opts?: { queue?: boolean; gapSec?: number; minGapSec?: number }
+  ): number {
+    if (this.muted || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return 0;
+    }
+
+    const gapSec = opts?.gapSec ?? 0.045;
+    const queue = Boolean(opts?.queue);
+    const minGapSec = opts?.minGapSec ?? 0.14;
+    const clips: ScheduledClip[] = [];
+
+    for (let i = 0; i < phrases.length; i++) {
+      const key = normalizeSpeechKey(phrases[i]);
+      if (!key) continue;
+      const ref = VOICE_CLIPS[key];
+      if (!ref) {
+        // Fallback if any single phrase isn't in the sprite manifest
+        this.speakWord(phrases.join(' '), { queue, minGapSec });
+        return 2500;
+      }
+      clips.push({ ref, gapAfter: i === phrases.length - 1 ? 0 : gapSec });
+    }
+
+    if (clips.length === 0) return 0;
+
+    const totalMs = Math.round(
+      clips.reduce((sum, c) => sum + c.ref[2] + c.gapAfter, 0) * 1000
+    );
+
+    const token = queue ? this.speechToken : ++this.speechToken;
+    if (!queue) {
+      this.stopActiveVoice();
+      this.voiceChain = Promise.resolve();
+    }
+
+    const ctx = this.getContext();
+    if (!ctx) {
+      this.speakFallback(phrases.join(' '), queue);
+      return totalMs;
+    }
+
+    const needed = new Set<VoiceSpriteId>();
+    for (const c of clips) {
+      needed.add(c.ref[0]);
+    }
+
+    let allReady = true;
+    for (const id of needed) {
+      if (!this.spriteBuffers.has(id)) {
+        allReady = false;
+        break;
+      }
+    }
+
+    if (allReady && (!queue || this.pendingVoiceDecodes === 0)) {
+      this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token, queue, minGapSec);
+      return totalMs;
+    }
+
+    this.pendingVoiceDecodes += 1;
+    const decodeWork = Promise.all(
+      Array.from(needed).map(async (id) => {
+        const buf = await this.getSpriteBuffer(id, ctx);
+        return [id, buf] as const;
+      })
+    );
+
+    const prevChain = queue ? this.voiceChain : Promise.resolve();
+    this.voiceChain = prevChain
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const pairs = await decodeWork;
+          if (token !== this.speechToken || this.muted) return;
+          for (const [, buf] of pairs) {
+            if (!buf) {
+              this.speakFallback(phrases.join(' '), queue);
+              return;
+            }
+          }
+          this.scheduleVoiceClips(ctx, clips, this.spriteBuffers, token, queue, minGapSec);
+        } finally {
+          this.pendingVoiceDecodes = Math.max(0, this.pendingVoiceDecodes - 1);
+        }
+      });
+
+    return totalMs;
   }
 }
 
