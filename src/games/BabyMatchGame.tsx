@@ -485,14 +485,16 @@ export const BabyMatchGame: React.FC = () => {
                           weight="light"
                           silentTap
                         >
-                          <ZooExhibitAnimalSvg
-                            animal={animal}
-                            size={Math.round(babySize * 0.9)}
-                          />
+                          <View style={styles.babyPieceWrap}>
+                            <ZooExhibitAnimalSvg
+                              animal={animal}
+                              size={Math.round(babySize * 0.9)}
+                            />
+                            <View style={styles.snuggledBib} pointerEvents="none">
+                              <BabyBibBadgeSvg size={Math.round(bibSize * 0.84)} />
+                            </View>
+                          </View>
                         </AnimatedZooAnimal>
-                        <View style={styles.snuggledBib} pointerEvents="none">
-                          <BabyBibBadgeSvg size={Math.round(bibSize * 0.84)} />
-                        </View>
                       </View>
                     )}
                   </View>
@@ -547,25 +549,25 @@ export const BabyMatchGame: React.FC = () => {
                     onDrop={(a) => handleDrop(animal, a)}
                     onTap={() => handleBabyTap(animal)}
                   >
-                    <View style={styles.babyPieceWrap}>
-                      <AnimatedZooAnimal
-                        state="idle"
-                        size={babySize}
-                        seed={idx + 15}
-                        weight="light"
-                        silentTap
-                      >
+                    <AnimatedZooAnimal
+                      state="idle"
+                      size={babySize}
+                      seed={idx + 15}
+                      weight="light"
+                      silentTap
+                    >
+                      <View style={styles.babyPieceWrap}>
                         <ZooExhibitAnimalSvg
                           animal={animal}
                           size={babySize}
                           stickerRim
                           highlighted={isSelected}
                         />
-                      </AnimatedZooAnimal>
-                      <View style={styles.babyBibOverlay} pointerEvents="none">
-                        <BabyBibBadgeSvg size={bibSize} />
+                        <View style={styles.babyBibOverlay} pointerEvents="none">
+                          <BabyBibBadgeSvg size={bibSize} />
+                        </View>
                       </View>
-                    </View>
+                    </AnimatedZooAnimal>
                   </DraggablePiece>
                 )}
               </View>
