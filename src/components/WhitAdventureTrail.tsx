@@ -112,7 +112,7 @@ const PageCornerFlourish: React.FC<{ corner: 'tl' | 'tr' | 'bl' | 'br' }> =
   });
 
 /**
- * Play with Whit! — Interactive 3-Page Hardcover Picture Storybook.
+ * Storytime with Whit — Interactive 3-Page Hardcover Picture Storybook.
  * - Opens on a lush clothbound watercolor book cover ("Whit's Sunny Day", etc.)
  *   showing Whit wearing his equipped Toybox hat and narrating the title aloud.
  * - Turning pages animates a smooth spine-hinged parchment page sweep + synthesized
