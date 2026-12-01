@@ -589,8 +589,8 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
                   onPress={handleAdventureNext}
                   accessibilityLabel={
                     isFinalAdventureStop
-                      ? 'Open your Adventure Treasure'
-                      : `Continue to next stop: ${nextAdventureStopMeta?.title || 'Next Game'}`
+                      ? 'Turn to the final storybook page for your treasure'
+                      : `Turn the storybook page to ${nextAdventureStopMeta?.title || 'Next Page'}`
                   }
                 >
                   <View
@@ -616,7 +616,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
                       ]}
                       numberOfLines={1}
                     >
-                      {isFinalAdventureStop ? 'Get Treasure!' : 'Next Stop!'}
+                      {isFinalAdventureStop ? 'Read The End!' : 'Turn Page!'}
                     </Text>
                   </View>
                 </TactileButton>

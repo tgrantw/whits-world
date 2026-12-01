@@ -1,20 +1,26 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   Image,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Ellipse, Path, Polygon } from 'react-native-svg';
+import Svg, { Circle, Path, Polygon } from 'react-native-svg';
 import { STORYBOOK_ASSETS, STORYBOOK_GAME_ICONS } from '../assets/assetMap';
 import { useApp } from '../context/AppContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { soundEngine } from '../services/sound';
 import { COLORS, GAMES, getAnimalDisplayName } from '../theme';
-import { ADVENTURE_BONUS_TREATS } from '../utils/adventureBuilder';
+import {
+  ADVENTURE_BONUS_TREATS,
+  getStoryPageBeat,
+} from '../utils/adventureBuilder';
+import { AnimatedZooAnimal, getAnimalWeight } from './AnimatedZooAnimal';
 import { HomeIcon, PlayNextIcon, SoundIcon, StarIcon } from './JungleArt';
 import { SnapBurst } from './SnapBurst';
 import { StoryIcon } from './StorybookIcons';
@@ -23,17 +29,12 @@ import { WHIT_ACCESSORIES, WhitAccessorySvg } from './WhitAccessories';
 import { WhitMascot } from './WhitMascot';
 import { ExhibitAnimalKind, ZooExhibitAnimalSvg } from './ZooExhibitAnimals';
 
-/** Four warm brass corner studs embedded into the carved honey-oak wooden map frame */
-const WoodFrameRivets: React.FC = React.memo(() => (
-  <>
-    <View style={[styles.woodRivet, styles.woodRivetTL]} pointerEvents="none" />
-    <View style={[styles.woodRivet, styles.woodRivetTR]} pointerEvents="none" />
-    <View style={[styles.woodRivet, styles.woodRivetBL]} pointerEvents="none" />
-    <View style={[styles.woodRivet, styles.woodRivetBR]} pointerEvents="none" />
-  </>
-));
+const STORY_SERIF =
+  Platform.OS === 'web'
+    ? 'Georgia, "Iowan Old Style", "Palatino Linotype", serif'
+    : undefined;
 
-/** Flat-SVG golden sunburst rays behind Whit on the Grand Adventure Finale */
+/** Flat-SVG golden sunburst rays behind Whit on "The End!" storybook finale page */
 const FinaleSunburstSvg: React.FC<{ size: number }> = React.memo(({ size }) => {
   const rays = useMemo(() => {
     return Array.from({ length: 12 }, (_, i) => {
@@ -64,78 +65,57 @@ const FinaleSunburstSvg: React.FC<{ size: number }> = React.memo(({ size }) => {
   );
 });
 
-/** Winding storybook stepping-stone meadow trail SVG connecting the 3 horizontal stops on tablets */
-const TabletTrailPathSvg: React.FC<{ completedCount: number }> = React.memo(
-  ({ completedCount }) => {
-    const seg1Lit = completedCount >= 1;
-    const seg2Lit = completedCount >= 2;
-    const seg3Lit = completedCount >= 3;
+/** Delicate gold corner flourish SVG for classic picture-book pages */
+const PageCornerFlourish: React.FC<{ corner: 'tl' | 'tr' | 'bl' | 'br' }> =
+  React.memo(({ corner }) => {
+    const rot =
+      corner === 'tl'
+        ? '0deg'
+        : corner === 'tr'
+        ? '90deg'
+        : corner === 'br'
+        ? '180deg'
+        : '270deg';
+    const pos =
+      corner === 'tl'
+        ? { top: 8, left: 8 }
+        : corner === 'tr'
+        ? { top: 8, right: 8 }
+        : corner === 'bl'
+        ? { bottom: 8, left: 8 }
+        : { bottom: 8, right: 8 };
 
     return (
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 900 130"
-        preserveAspectRatio="none"
+      <View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', width: 20, height: 20, transform: [{ rotate: rot }], zIndex: 4 },
+          pos,
+        ]}
       >
-        {/* Warm earthen trail shadow */}
-        <Path
-          d="M 110 80 Q 250 26 390 72 T 670 66 Q 755 54 830 68"
-          fill="none"
-          stroke="#9E7138"
-          strokeWidth="30"
-          strokeLinecap="round"
-          opacity="0.28"
-        />
-        {/* Sunlit sandy meadow path */}
-        <Path
-          d="M 110 76 Q 250 22 390 68 T 670 62 Q 755 50 830 64"
-          fill="none"
-          stroke="#EBD09B"
-          strokeWidth="24"
-          strokeLinecap="round"
-        />
-        {/* Golden stitched storybook trail line */}
-        <Path
-          d="M 110 76 Q 250 22 390 68 T 670 62 Q 755 50 830 64"
-          fill="none"
-          stroke="#C28B3E"
-          strokeWidth="3.5"
-          strokeDasharray="10 12"
-          strokeLinecap="round"
-          opacity="0.82"
-        />
-        {/* Cute meadow grass tufts & blossoms beside trail */}
-        <Circle cx="242" cy="24" r="4.5" fill="#F9D55C" />
-        <Circle cx="298" cy="28" r="3.8" fill="#89C9E8" />
-        <Circle cx="512" cy="108" r="4.5" fill="#F6A2B8" />
-        <Circle cx="566" cy="102" r="4" fill="#F9D55C" />
-        <Circle cx="766" cy="34" r="4" fill="#F9D55C" />
-
-        {/* Stepping stones between Stop 1 -> Stop 2 */}
-        <Ellipse cx="215" cy="51" rx="11" ry="8.5" fill={seg1Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-        <Ellipse cx="265" cy="46" rx="12.5" ry="9.5" fill={seg1Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-        <Ellipse cx="315" cy="54" rx="11" ry="8.5" fill={seg1Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-
-        {/* Stepping stones between Stop 2 -> Stop 3 */}
-        <Ellipse cx="485" cy="81" rx="11" ry="8.5" fill={seg2Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-        <Ellipse cx="535" cy="84" rx="12.5" ry="9.5" fill={seg2Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-        <Ellipse cx="585" cy="76" rx="11" ry="8.5" fill={seg2Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-
-        {/* Stepping stones between Stop 3 -> Treasure Chest */}
-        <Ellipse cx="745" cy="57" rx="10" ry="8" fill={seg3Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-        <Ellipse cx="786" cy="59" rx="11" ry="8.5" fill={seg3Lit ? '#FFD952' : '#FFF7E2'} stroke="#6F4922" strokeWidth="2.6" />
-      </Svg>
+        <Svg width={20} height={20} viewBox="0 0 20 20">
+          <Path
+            d="M 2 18 L 2 4 Q 2 2 4 2 L 18 2"
+            fill="none"
+            stroke="#C99A49"
+            strokeWidth="2"
+            strokeLinecap="round"
+            opacity="0.72"
+          />
+          <Circle cx="6.5" cy="6.5" r="1.8" fill="#D9A84E" opacity="0.8" />
+        </Svg>
+      </View>
     );
-  }
-);
+  });
 
 /**
- * Play with Whit! Guided 3-Stop Storybook Adventure Trail & Grand Finale.
- * - Eliminates 20-card choice overload for toddlers with a single joyful 3-stop journey.
- * - Animates Whit physically trotting between stepping stones as each stop is completed.
- * - Rewards completing all 3 stops with +2 Bonus Stars, a guaranteed new Zoo Sticker,
- *   and one-tap access to a fresh adventure or bonus creative sandbox treat!
+ * Play with Whit! — Interactive 3-Page Hardcover Picture Storybook.
+ * - Opens on a lush clothbound watercolor book cover ("Whit's Sunny Day", etc.)
+ *   showing Whit wearing his equipped Toybox hat.
+ * - Turning pages animates a smooth spine-hinged parchment page sweep + synthesized
+ *   paper rustle sound, leading directly into each curated zoo game!
+ * - Returning from a completed game physically turns the page to the next chapter
+ *   and culminates on a two-page golden "The End!" celebration spread.
  */
 export const WhitAdventureTrail: React.FC = () => {
   const {
@@ -154,22 +134,73 @@ export const WhitAdventureTrail: React.FC = () => {
   } = useApp();
   const { isTablet, isTabletLandscape, width } = useResponsive();
 
-  const isWideTrail = width >= 680;
+  const isSpreadLayout = width >= 680;
   const isFinished = Boolean(
     activeAdventure && activeAdventure.currentIndex >= activeAdventure.stops.length
   );
+  const currentTargetPage = activeAdventure
+    ? Math.min(activeAdventure.currentIndex, activeAdventure.stops.length)
+    : 0;
 
-  // Whit walking progress along the 3 horizontal stops (0 -> Stop 1, 1 -> Stop 2, 2 -> Stop 3)
-  const whitStopAnim = useRef(new Animated.Value(0)).current;
+  // Book view state: fresh book starts on the closed clothbound Cover;
+  // returning mid-story or post-game starts open on the spread!
+  const [viewPhase, setViewPhase] = useState<'cover' | 'open'>(() =>
+    activeAdventure &&
+    (activeAdventure.completedStops.length > 0 ||
+      activeAdventure.walkFromIndex !== null ||
+      activeAdventure.currentIndex > 0)
+      ? 'open'
+      : 'cover'
+  );
+  const [displayedPage, setDisplayedPage] = useState<number>(() => {
+    if (!activeAdventure) return 0;
+    if (
+      activeAdventure.walkFromIndex !== null &&
+      activeAdventure.walkFromIndex !== currentTargetPage
+    ) {
+      return activeAdventure.walkFromIndex;
+    }
+    return currentTargetPage;
+  });
+
+  // Measured spread width for exact spine-hinged page turn sheet math
+  const [spreadWidth, setSpreadWidth] = useState<number>(
+    Math.min(width - 64, 920)
+  );
+  const [isTurning, setIsTurning] = useState(false);
+  const [burstTick, setBurstTick] = useState<number | null>(null);
+
+  // Animations (100% useNativeDriver: true for buttery 60fps on iPad Safari WebKit)
+  const bookAppearAnim = useRef(new Animated.Value(0)).current;
+  const coverFlipAnim = useRef(new Animated.Value(0)).current;
+  const pageTurnAnim = useRef(new Animated.Value(0)).current;
   const ctaPulse = useRef(new Animated.Value(1)).current;
-  const activeCardBob = useRef(new Animated.Value(0)).current;
   const sunSpin = useRef(new Animated.Value(0)).current;
 
-  const [isWalking, setIsWalking] = useState(false);
-  const [burstTick, setBurstTick] = useState<number | null>(null);
-  const [laneWidth, setLaneWidth] = useState<number>(
-    Math.min(width - 96, 860)
-  );
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoTurnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAdventureIdRef = useRef<string | null>(activeAdventure?.id ?? null);
+  const lastProgressKeyRef = useRef<string>('');
+
+  const clearPendingTimers = useCallback(() => {
+    if (swapTimerRef.current) {
+      clearTimeout(swapTimerRef.current);
+      swapTimerRef.current = null;
+    }
+    if (voiceTimerRef.current) {
+      clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (autoTurnTimerRef.current) {
+      clearTimeout(autoTurnTimerRef.current);
+      autoTurnTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearPendingTimers();
+  }, [clearPendingTimers]);
 
   const unlockedHatMeta = useMemo(() => {
     if (!latestUnlockedAccessory) return null;
@@ -179,108 +210,156 @@ export const WhitAdventureTrail: React.FC = () => {
   const wearingUnlockedHat =
     Boolean(unlockedHatMeta) && whitAccessory === unlockedHatMeta?.id;
 
-  // Animate Whit trotting from the completed stop to the next stepping stone + speak bundled Laura prompt
-  useEffect(() => {
-    if (!activeAdventure) return;
+  // Speak a warm bundled ElevenLabs Laura voice cue for the visible page
+  const speakPageCue = useCallback(
+    (pageIdx: number, isAfterFinish: boolean) => {
+      if (!activeAdventure) return;
+      if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
 
-    const targetIdx = Math.min(
-      activeAdventure.currentIndex,
-      activeAdventure.stops.length - 1
-    );
-    const fromIdx = activeAdventure.walkFromIndex;
-
-    let walkDoneTimer: ReturnType<typeof setTimeout> | null = null;
-    let voiceTimer: ReturnType<typeof setTimeout> | null = null;
-
-    if (isFinished) {
-      setIsWalking(false);
-      setBurstTick(Date.now());
-      voiceTimer = setTimeout(() => {
-        if (latestUnlockedAccessory) {
-          soundEngine.speakWord('New hat unlocked!', { queue: true, minGapSec: 0.14 });
-        } else if (activeAdventure.bonusSticker) {
-          soundEngine.speakWord('New friend found!', { queue: true, minGapSec: 0.14 });
-        } else {
-          soundEngine.speakWord('Amazing job! You earned a star!', {
-            queue: true,
-            minGapSec: 0.14,
-          });
+      voiceTimerRef.current = setTimeout(() => {
+        if (pageIdx >= activeAdventure.stops.length) {
+          if (latestUnlockedAccessory) {
+            soundEngine.speakWord('New hat unlocked!', { queue: true, minGapSec: 0.14 });
+          } else if (activeAdventure.bonusSticker) {
+            soundEngine.speakWord('New friend found!', { queue: true, minGapSec: 0.14 });
+          } else {
+            soundEngine.speakWord('Amazing job! You earned a star!', {
+              queue: true,
+              minGapSec: 0.14,
+            });
+          }
+          return;
         }
-      }, 360);
-    } else if (fromIdx !== null && fromIdx !== targetIdx) {
-      whitStopAnim.setValue(fromIdx);
-      setIsWalking(true);
-      Animated.timing(whitStopAnim, {
-        toValue: targetIdx,
-        duration: 920,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: true,
-      }).start(() => {
-        setIsWalking(false);
-        setBurstTick(Date.now());
-      });
-      voiceTimer = setTimeout(() => {
-        soundEngine.speakWord(
-          targetIdx === 1 ? 'Great job! Follow the star!' : "Amazing job! Let's play!",
-          { queue: true, minGapSec: 0.12 }
-        );
-      }, 240);
-    } else {
-      whitStopAnim.setValue(targetIdx);
-      setIsWalking(false);
-      setBurstTick(Date.now());
-      voiceTimer = setTimeout(() => {
-        soundEngine.speakWord("Hi friend! Let's play!", {
+        const stop = activeAdventure.stops[pageIdx];
+        if (!stop) return;
+        const beat = getStoryPageBeat(stop.gameId, pageIdx);
+        const lead = isAfterFinish
+          ? pageIdx === 1
+            ? 'Great job!'
+            : 'Amazing job!'
+          : 'Hi friend!';
+        soundEngine.speakWord(`${lead} ${beat.friendName}! Let's play!`, {
           queue: true,
           minGapSec: 0.12,
         });
-      }, 220);
+      }, 240);
+    },
+    [activeAdventure, latestUnlockedAccessory]
+  );
+
+  // Trigger a physical spine-hinged parchment page turn to any allowed page index (0..3)
+  const animatePageTurn = useCallback(
+    (targetPage: number, direction: 'forward' | 'backward', afterWin = false) => {
+      if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
+
+      soundEngine.unlock();
+      soundEngine.playPageTurn();
+      setIsTurning(true);
+
+      const startVal = direction === 'forward' ? 0 : 1;
+      const endVal = direction === 'forward' ? 1 : 0;
+      pageTurnAnim.setValue(startVal);
+
+      // Swap underlying page copy right when the folding leaf passes the center spine!
+      swapTimerRef.current = setTimeout(() => {
+        setDisplayedPage(targetPage);
+      }, 255);
+
+      Animated.timing(pageTurnAnim, {
+        toValue: endVal,
+        duration: 540,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) {
+          setIsTurning(false);
+          setDisplayedPage(targetPage);
+          setBurstTick(Date.now());
+          speakPageCue(targetPage, afterWin);
+        }
+      });
+    },
+    [pageTurnAnim, speakPageCue]
+  );
+
+  // Sync book state when starting a new book OR returning from a completed game stop
+  useEffect(() => {
+    if (!activeAdventure) return;
+    const progressKey = `${activeAdventure.id}:${activeAdventure.currentIndex}:${activeAdventure.walkFromIndex}`;
+    if (lastProgressKeyRef.current === progressKey) return;
+    lastProgressKeyRef.current = progressKey;
+
+    clearPendingTimers();
+
+    const isBrandNewBook =
+      activeAdventure.id !== lastAdventureIdRef.current ||
+      (activeAdventure.completedStops.length === 0 &&
+        activeAdventure.walkFromIndex === null &&
+        activeAdventure.currentIndex === 0);
+
+    lastAdventureIdRef.current = activeAdventure.id;
+
+    if (isBrandNewBook && activeAdventure.completedStops.length === 0 && activeAdventure.walkFromIndex === null) {
+      // Fresh clothbound book arrives gently onto screen!
+      setIsTurning(false);
+      setDisplayedPage(0);
+      setViewPhase('cover');
+      coverFlipAnim.setValue(0);
+      bookAppearAnim.setValue(0);
+      Animated.spring(bookAppearAnim, {
+        toValue: 1,
+        friction: 6.2,
+        tension: 95,
+        useNativeDriver: true,
+      }).start();
+      voiceTimerRef.current = setTimeout(() => {
+        soundEngine.speakWord("Hi friend! Let's play!", {
+          queue: true,
+          minGapSec: 0.14,
+        });
+      }, 320);
+      return;
     }
 
-    return () => {
-      if (walkDoneTimer) clearTimeout(walkDoneTimer);
-      if (voiceTimer) clearTimeout(voiceTimer);
-    };
+    // Returning right after completing a game -> show the finished page briefly, then physically TURN THE PAGE!
+    const fromIdx = activeAdventure.walkFromIndex;
+    const nextIdx = Math.min(activeAdventure.currentIndex, activeAdventure.stops.length);
+
+    setViewPhase('open');
+    bookAppearAnim.setValue(1);
+
+    if (fromIdx !== null && fromIdx !== nextIdx) {
+      setDisplayedPage(fromIdx);
+      autoTurnTimerRef.current = setTimeout(() => {
+        animatePageTurn(nextIdx, 'forward', true);
+      }, 280);
+    } else {
+      setDisplayedPage(nextIdx);
+      setBurstTick(Date.now());
+      speakPageCue(nextIdx, false);
+    }
   }, [
-    activeAdventure?.id,
-    activeAdventure?.currentIndex,
-    activeAdventure?.walkFromIndex,
-    activeAdventure?.bonusSticker,
-    isFinished,
-    latestUnlockedAccessory,
-    whitStopAnim,
+    activeAdventure,
+    animatePageTurn,
+    bookAppearAnim,
+    clearPendingTimers,
+    coverFlipAnim,
+    speakPageCue,
   ]);
 
-  // Gentle inviting pulse on the primary CTA & active stop card + slow finale sunburst rotation
+  // Ambient CTA pulse & finale sunburst spin
   useEffect(() => {
     const pulseLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(ctaPulse, {
-          toValue: 1.04,
-          duration: 760,
+          toValue: 1.035,
+          duration: 780,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(ctaPulse, {
           toValue: 1,
-          duration: 760,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    const bobLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(activeCardBob, {
-          toValue: -5,
-          duration: 950,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(activeCardBob, {
-          toValue: 0,
-          duration: 950,
+          duration: 780,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -297,50 +376,60 @@ export const WhitAdventureTrail: React.FC = () => {
     );
 
     pulseLoop.start();
-    bobLoop.start();
     spinLoop.start();
     return () => {
       pulseLoop.stop();
-      bobLoop.stop();
       spinLoop.stop();
     };
-  }, [activeCardBob, ctaPulse, sunSpin]);
+  }, [ctaPulse, sunSpin]);
 
-  if (!activeAdventure) {
-    return null;
-  }
+  // Open the closed hardcover book into Page 1 with a smooth animated cover swing + page sound!
+  const handleOpenBook = useCallback(() => {
+    if (viewPhase !== 'cover' || isTurning) return;
+    soundEngine.unlock();
+    soundEngine.playPageTurn();
+    setIsTurning(true);
+    coverFlipAnim.setValue(0);
 
-  const currentStop =
-    !isFinished ? activeAdventure.stops[activeAdventure.currentIndex] : null;
-  const currentMeta = currentStop
-    ? GAMES.find((g) => g.id === currentStop.gameId) ?? null
-    : null;
-  const canShuffle =
-    !isFinished && activeAdventure.completedStops.length === 0;
+    Animated.timing(coverFlipAnim, {
+      toValue: 1,
+      duration: 360,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      setViewPhase('open');
+      setDisplayedPage(0);
+      bookAppearAnim.setValue(0.84);
+      Animated.spring(bookAppearAnim, {
+        toValue: 1,
+        friction: 6.5,
+        tension: 110,
+        useNativeDriver: true,
+      }).start();
+      setIsTurning(false);
+      setBurstTick(Date.now());
+      speakPageCue(0, false);
+    });
+  }, [bookAppearAnim, coverFlipAnim, isTurning, speakPageCue, viewPhase]);
 
-  const btnSize = isTablet ? 58 : 46;
-  const whitLaneSize = isTabletLandscape ? 114 : isTablet ? 124 : 112;
-
-  // Compute exact centers of the 3 stop medallions relative to whitLane's measured width
-  const colW = Math.min(230, Math.max(120, (laneWidth - 92 - 42) / 3));
-  const gapSpan = Math.max(14, (laneWidth - colW * 3 - 92) / 3);
-  const stopX0 = colW * 0.5;
-  const stopX1 = colW + gapSpan + colW * 0.5;
-  const stopX2 = (colW + gapSpan) * 2 + colW * 0.5;
-
-  const whitTranslateX = whitStopAnim.interpolate({
-    inputRange: [0, 1, 2],
-    outputRange: [
-      stopX0 - whitLaneSize * 0.5,
-      stopX1 - whitLaneSize * 0.5,
-      stopX2 - whitLaneSize * 0.5,
-    ],
-  });
-
-  const sunRotate = sunSpin.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
+  const handleTurnToPage = useCallback(
+    (targetPage: number) => {
+      if (!activeAdventure || isTurning) return;
+      const maxReachable = Math.min(
+        activeAdventure.currentIndex,
+        activeAdventure.stops.length
+      );
+      if (targetPage < 0 || targetPage > maxReachable || targetPage === displayedPage) {
+        return;
+      }
+      animatePageTurn(
+        targetPage,
+        targetPage > displayedPage ? 'forward' : 'backward',
+        false
+      );
+    },
+    [activeAdventure, animatePageTurn, displayedPage, isTurning]
+  );
 
   const handleWearNewHat = () => {
     if (!unlockedHatMeta) return;
@@ -351,9 +440,267 @@ export const WhitAdventureTrail: React.FC = () => {
     setBurstTick(Date.now());
   };
 
+  if (!activeAdventure) {
+    return null;
+  }
+
+  const canShuffle =
+    !isFinished && activeAdventure.completedStops.length === 0;
+  const btnSize = isTablet ? 56 : 46;
+  const sunRotate = sunSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  // Page-turn sheet transforms mathematically hinged on the exact center spine!
+  const halfW = Math.max(160, spreadWidth / 2);
+  const rightLeafScaleX = pageTurnAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [1, 0.01, 0.01],
+  });
+  const rightLeafTranslateX = pageTurnAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, -halfW * 0.495, -halfW * 0.495],
+  });
+  const rightLeafOpacity = pageTurnAnim.interpolate({
+    inputRange: [0, 0.49, 0.51, 1],
+    outputRange: [0.98, 0.96, 0, 0],
+  });
+
+  const leftLeafScaleX = pageTurnAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.01, 0.01, 1],
+  });
+  const leftLeafTranslateX = pageTurnAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [halfW * 0.495, halfW * 0.495, 0],
+  });
+  const leftLeafOpacity = pageTurnAnim.interpolate({
+    inputRange: [0, 0.49, 0.51, 1],
+    outputRange: [0, 0, 0.96, 0.98],
+  });
+
+  const turnShadowOpacity = pageTurnAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, 0.34, 0],
+  });
+
+  // Phone single-page turn sheet (hinged along the left spine edge!)
+  const phoneLeafScaleX = pageTurnAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [1, 0.02, 1],
+  });
+  const phoneLeafTranslateX = pageTurnAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, -spreadWidth * 0.49, 0],
+  });
+  const phoneLeafOpacity = pageTurnAnim.interpolate({
+    inputRange: [0, 0.12, 0.88, 1],
+    outputRange: [0, 0.96, 0.96, 0],
+  });
+
+  // Closed cover entrance + open swing transforms
+  const coverEnterScale = bookAppearAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.86, 1],
+  });
+  const coverSwingScaleX = coverFlipAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.08],
+  });
+  const coverSwingTranslateX = coverFlipAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -140],
+  });
+  const coverSwingOpacity = coverFlipAnim.interpolate({
+    inputRange: [0, 0.75, 1],
+    outputRange: [1, 0.72, 0],
+  });
+
+  const isViewingFinale = displayedPage >= activeAdventure.stops.length;
+  const activePageStop = !isViewingFinale
+    ? activeAdventure.stops[displayedPage]
+    : null;
+  const activePageMeta = activePageStop
+    ? GAMES.find((g) => g.id === activePageStop.gameId) ?? null
+    : null;
+  const activePageBeat = activePageStop
+    ? getStoryPageBeat(activePageStop.gameId, displayedPage)
+    : null;
+  const isDisplayedPageDone =
+    !isViewingFinale && activeAdventure.completedStops.includes(displayedPage);
+  const isDisplayedPageCurrent =
+    !isViewingFinale && displayedPage === activeAdventure.currentIndex;
+
+  /** Mini interactive page bookmark dots across Pages 1-3 & The End */
+  const renderPageBookmarkBar = () => (
+    <View style={styles.bookmarkBar}>
+      {[0, 1, 2].map((idx) => {
+        const done = activeAdventure.completedStops.includes(idx);
+        const isCurrent = idx === activeAdventure.currentIndex && !isFinished;
+        const isShowing = idx === displayedPage;
+        const reachable = idx <= activeAdventure.currentIndex;
+
+        return (
+          <Pressable
+            key={idx}
+            onPress={() => handleTurnToPage(idx)}
+            disabled={!reachable || isShowing}
+            accessibilityRole="button"
+            accessibilityLabel={`Turn to Page ${idx + 1}`}
+            style={[
+              styles.bookmarkChip,
+              done && styles.bookmarkChipDone,
+              isCurrent && styles.bookmarkChipCurrent,
+              isShowing && styles.bookmarkChipShowing,
+              !reachable && styles.bookmarkChipLocked,
+            ]}
+          >
+            {done ? (
+              <StoryIcon name="check" size={11} color="#FFFFFF" />
+            ) : (
+              <Text
+                style={[
+                  styles.bookmarkChipNum,
+                  isShowing && styles.bookmarkChipNumShowing,
+                ]}
+              >
+                {idx + 1}
+              </Text>
+            )}
+          </Pressable>
+        );
+      })}
+
+      {/* Connector dots + Finale Treasure bookmark */}
+      <View style={styles.bookmarkConnector} />
+      <Pressable
+        onPress={() => handleTurnToPage(3)}
+        disabled={!isFinished || isViewingFinale}
+        accessibilityRole="button"
+        accessibilityLabel="Turn to The End treasure page"
+        style={[
+          styles.bookmarkTreasureChip,
+          isFinished && styles.bookmarkTreasureReady,
+          isViewingFinale && styles.bookmarkChipShowing,
+        ]}
+      >
+        <StarIcon size={13} filled={isFinished} />
+        <Text style={styles.bookmarkTreasureText}>End</Text>
+      </Pressable>
+    </View>
+  );
+
+  /** Seamless classic picture-book serif prose with an illuminated golden first letter */
+  const renderStoryProse = (
+    mainLine: string,
+    subLine: string,
+    compact = false
+  ) => {
+    const firstChar = mainLine.charAt(0);
+    const restLine = mainLine.slice(1);
+
+    return (
+      <View style={[styles.storyCopyBox, compact && styles.storyCopyBoxCompact]}>
+        <Text
+          style={[
+            styles.storyLeadText,
+            compact && styles.storyLeadTextCompact,
+          ]}
+        >
+          <Text
+            style={[
+              styles.inlineDropCap,
+              compact && styles.inlineDropCapCompact,
+            ]}
+          >
+            {firstChar}
+          </Text>
+          {restLine}
+        </Text>
+        <Text
+          style={[
+            styles.storyPromptText,
+            compact && styles.storyPromptTextCompact,
+          ]}
+        >
+          {subLine}
+        </Text>
+      </View>
+    );
+  };
+
+  /** Illustrated Story Scene (watercolor habitat backdrop + Whit + Zoo Friend) */
+  const renderIllustratedScene = (
+    backdropKey: keyof typeof STORYBOOK_ASSETS,
+    friendAnimal: ExhibitAnimalKind,
+    friendName: string,
+    height: number,
+    compact = false
+  ) => {
+    const whitSz = compact ? 92 : isTabletLandscape ? 116 : 128;
+    const friendSz = compact ? 74 : isTabletLandscape ? 92 : 102;
+
+    return (
+      <View style={[styles.sceneFrameOuter, { height }]}>
+        <View style={styles.sceneFrameInner}>
+          <Image
+            source={STORYBOOK_ASSETS[backdropKey]}
+            style={styles.fillImgAbs}
+            resizeMode="cover"
+          />
+          <View style={styles.sceneSoftWarmth} pointerEvents="none" />
+
+          {/* Sunlit characters standing inside the watercolor habitat */}
+          <View style={styles.sceneActorsRow}>
+            <View style={styles.sceneActorWrap}>
+              <View style={styles.actorShadow} pointerEvents="none" />
+              <WhitMascot
+                mood={isDisplayedPageDone ? 'cheer' : 'wave'}
+                size={whitSz}
+                interactive
+                onPress={() => {
+                  setBurstTick(Date.now());
+                  soundEngine.playGorillaGiggle();
+                }}
+              />
+              {burstTick && (
+                <View style={styles.burstOverlay} pointerEvents="none">
+                  <SnapBurst key={burstTick} size={whitSz} />
+                </View>
+              )}
+            </View>
+
+            <Pressable
+              onPress={() => {
+                soundEngine.unlock();
+                soundEngine.playAnimalSound(friendAnimal);
+                soundEngine.speakWord(friendName);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Tap ${friendName}`}
+              style={styles.sceneActorWrap}
+            >
+              <View style={styles.actorShadow} pointerEvents="none" />
+              <AnimatedZooAnimal
+                state="idle"
+                size={friendSz}
+                seed={displayedPage + 2}
+                weight={getAnimalWeight(friendAnimal)}
+                silentTap
+              >
+                <ZooExhibitAnimalSvg animal={friendAnimal} size={friendSz} />
+              </AnimatedZooAnimal>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View style={[styles.container, isTablet && styles.containerTablet]}>
-      {/* Top Bar: Home | Trail Title + 3 Stars | Shuffle (on Stop 1) + Audio */}
+      {/* Top Bar: Home | Carved Storybook Title Ribbon | New Book + Audio */}
       <View style={[styles.topBar, isTablet && styles.topBarTablet]}>
         <TactileButton
           onPress={closeAdventureTrail}
@@ -370,7 +717,7 @@ export const WhitAdventureTrail: React.FC = () => {
               },
             ]}
           >
-            <HomeIcon size={isTablet ? 28 : 22} color="#FFF9EC" />
+            <HomeIcon size={isTablet ? 27 : 22} color="#FFF9EC" />
           </View>
         </TactileButton>
 
@@ -378,18 +725,18 @@ export const WhitAdventureTrail: React.FC = () => {
           <View style={styles.titleBarSheen} pointerEvents="none" />
           {isTablet && <View style={styles.titleBarRivetL} pointerEvents="none" />}
           {isTablet && <View style={styles.titleBarRivetR} pointerEvents="none" />}
-          {isTablet && <StoryIcon name="star" size={20} />}
+          {isTablet && <StoryIcon name="star" size={19} />}
           <Text
             style={[styles.titleBarText, isTablet && styles.titleBarTextTablet]}
             numberOfLines={1}
           >
-            {isTablet ? activeAdventure.title : 'Whit’s Trail'}
+            {isTablet ? activeAdventure.title : 'Whit’s Book'}
           </Text>
           <View style={styles.headerStarsTrack}>
             {[0, 1, 2].map((idx) => (
               <StarIcon
                 key={idx}
-                size={isTablet ? 19 : 14}
+                size={isTablet ? 18 : 14}
                 filled={activeAdventure.completedStops.includes(idx)}
               />
             ))}
@@ -400,7 +747,7 @@ export const WhitAdventureTrail: React.FC = () => {
           {canShuffle && (
             <TactileButton
               onPress={shuffleAdventure}
-              accessibilityLabel="Shuffle new adventure games"
+              accessibilityLabel="Pick a new storybook"
             >
               <View
                 style={[
@@ -408,8 +755,12 @@ export const WhitAdventureTrail: React.FC = () => {
                   isTablet && styles.shuffleBtnTablet,
                 ]}
               >
-                <StoryIcon name="flip" size={isTablet ? 20 : 17} color={COLORS.woodDark} />
-                {isTablet && <Text style={styles.shuffleBtnText}>New Trail</Text>}
+                <StoryIcon
+                  name="flip"
+                  size={isTablet ? 19 : 17}
+                  color={COLORS.woodDark}
+                />
+                {isTablet && <Text style={styles.shuffleBtnText}>New Book</Text>}
               </View>
             </TactileButton>
           )}
@@ -431,7 +782,7 @@ export const WhitAdventureTrail: React.FC = () => {
             >
               <SoundIcon
                 muted={isMuted}
-                size={isTablet ? 26 : 21}
+                size={isTablet ? 25 : 21}
                 color={COLORS.woodDark}
               />
             </View>
@@ -439,94 +790,727 @@ export const WhitAdventureTrail: React.FC = () => {
         </View>
       </View>
 
-      {/* Main Content: Either Active 3-Stop Storybook Trail OR Grand Adventure Finale */}
-      {isFinished ? (
-        <ScrollView
-          style={{ flex: 1, width: '100%' }}
-          contentContainerStyle={[
-            styles.finaleScroll,
-            isTablet && styles.finaleScrollTablet,
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={[styles.woodFrameOuter, styles.finaleWoodOuter]}>
-            <WoodFrameRivets />
-            <View style={[styles.finaleBoard, isTablet && styles.finaleBoardTablet]}>
-              <Image
-                source={STORYBOOK_ASSETS.bgAdventureMap}
-                style={styles.mapBgImage}
-                resizeMode="cover"
-              />
-              <View style={styles.mapBgVeilFinale} pointerEvents="none" />
+      {/* VIEW 1: CLOSED CLOTHBOUND HARDCOVER STORYBOOK COVER */}
+      {viewPhase === 'cover' ? (
+        <View style={styles.coverStage}>
+          <Animated.View
+            style={[
+              styles.closedBookOuter,
+              isTablet && styles.closedBookOuterTablet,
+              isTabletLandscape && styles.closedBookOuterLandscape,
+              {
+                opacity: coverSwingOpacity,
+                transform: [
+                  { scale: coverEnterScale },
+                  { translateX: coverSwingTranslateX },
+                  { scaleX: coverSwingScaleX },
+                ],
+              },
+            ]}
+          >
+            {/* Stacked thick cream paper pages visible on the right edge */}
+            <View style={styles.closedBookPageStack} pointerEvents="none">
+              <View style={styles.pageEdgeRule} />
+              <View style={styles.pageEdgeRule} />
+              <View style={styles.pageEdgeRule} />
+            </View>
 
-              <View style={styles.finaleHeaderBadge}>
-                <StoryIcon name="medal" size={isTablet ? 24 : 19} />
-                <Text
-                  style={[
-                    styles.finaleHeaderText,
-                    isTablet && { fontSize: 22 },
-                  ]}
-                >
-                  Adventure Complete!
-                </Text>
-                <StoryIcon name="sparkle" size={isTablet ? 22 : 18} />
+            {/* Tactile Clothbound Hardcover Front */}
+            <Pressable
+              onPress={handleOpenBook}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${activeAdventure.title} storybook`}
+              style={styles.closedBookCoverShell}
+            >
+              {/* Left forest-emerald cloth spine with gold embossed bands */}
+              <View style={styles.closedBookSpine} pointerEvents="none">
+                <View style={styles.spineGoldBand} />
+                <View style={styles.spineGoldBand} />
+                <View style={styles.spineGoldBand} />
               </View>
 
-              {/* Whit Victory Celebration Centerpiece */}
-              <View style={styles.finaleHeroRow}>
-                <View style={styles.finaleWhitWrap}>
-                  <Animated.View
-                    pointerEvents="none"
+              {/* Watercolor botanical archway cover painting */}
+              <View style={styles.closedBookFrontFace}>
+                <Image
+                  source={STORYBOOK_ASSETS.storybookCover}
+                  style={styles.fillImgAbs}
+                  resizeMode="cover"
+                />
+                <View style={styles.coverGoldInnerFrame} pointerEvents="none" />
+
+                {/* Gold-Embossed Storybook Title Plaque */}
+                <View style={styles.coverTitleCartouche}>
+                  <Text style={styles.coverSeriesEyebrow}>
+                    A WHIT’S WORLD PICTURE STORY
+                  </Text>
+                  <Text
                     style={[
-                      styles.sunburstWrap,
+                      styles.coverBookTitle,
+                      isTablet && { fontSize: 27 },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {activeAdventure.title}
+                  </Text>
+                </View>
+
+                {/* Animated Whit standing right inside the sunlit botanical archway */}
+                <View style={styles.coverWhitCenter}>
+                  <WhitMascot
+                    mood="wave"
+                    size={isTabletLandscape ? 148 : isTablet ? 168 : 132}
+                    interactive
+                    onPress={handleOpenBook}
+                  />
+                </View>
+
+                {/* 3 Tiny Story Chapter Stamp Previews */}
+                <View style={styles.coverStampRow}>
+                  {activeAdventure.stops.map((stop, idx) => (
+                    <React.Fragment key={`${stop.gameId}-${idx}`}>
+                      <View style={styles.coverMiniStamp}>
+                        <Image
+                          source={STORYBOOK_GAME_ICONS[stop.gameId]}
+                          style={styles.fillImg}
+                          resizeMode="cover"
+                        />
+                      </View>
+                      {idx < 2 && <View style={styles.coverStampDot} />}
+                    </React.Fragment>
+                  ))}
+                  <View style={styles.coverStampDot} />
+                  <View style={[styles.coverMiniStamp, styles.coverChestStamp]}>
+                    <Image
+                      source={STORYBOOK_ASSETS.iconToybox}
+                      style={styles.fillImg}
+                      resizeMode="cover"
+                    />
+                  </View>
+                </View>
+
+                {/* Gently Pulsing "Open Book!" Golden-Emerald Clasp CTA */}
+                <Animated.View
+                  style={[
+                    styles.openBookBtnWrap,
+                    { transform: [{ scale: ctaPulse }] },
+                  ]}
+                >
+                  <View style={styles.openBookBtn}>
+                    <View style={styles.primaryCtaSheen} pointerEvents="none" />
+                    <View style={styles.ctaPlayMedallion}>
+                      <PlayNextIcon size={17} color={COLORS.woodDark} />
+                    </View>
+                    <Text style={[styles.openBookBtnText, isTablet && { fontSize: 20 }]}>
+                      Open Book!
+                    </Text>
+                  </View>
+                </Animated.View>
+              </View>
+            </Pressable>
+          </Animated.View>
+        </View>
+      ) : isSpreadLayout ? (
+        /* VIEW 2: OPEN TWO-PAGE PICTURE BOOK SPREAD (TABLET LANDSCAPE & PORTRAIT) */
+        <View style={styles.spreadStageOuter}>
+          <Animated.View
+            style={[
+              styles.hardcoverBinding,
+              isTabletLandscape && styles.hardcoverBindingLandscape,
+              { transform: [{ scale: bookAppearAnim }] },
+            ]}
+          >
+            {/* Stacked paper page lips visible on BOTH left & right outer edges */}
+            <View style={styles.leftPaperStack} pointerEvents="none" />
+            <View style={styles.rightPaperStack} pointerEvents="none" />
+
+            {/* Dangling Crimson & Gold Satin Ribbon Bookmark at Spine */}
+            <View style={styles.ribbonBookmarkTop} pointerEvents="none" />
+            <View style={styles.ribbonBookmarkTail} pointerEvents="none" />
+
+            {/* Open Two-Page Cream Parchment Spread */}
+            <View
+              style={styles.openSpreadBox}
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                if (w > 240) setSpreadWidth(w);
+              }}
+            >
+              {isViewingFinale ? (
+                /* THE END! — TWO-PAGE GOLDEN FINALE SPREAD */
+                <>
+                  {/* LEFT FINALE PAGE: Sunburst Whit + Closing Rhyme + 3 Stamped Story Pages */}
+                  <View style={[styles.bookPage, styles.leftPage]}>
+                    <PageCornerFlourish corner="tl" />
+                    <PageCornerFlourish corner="bl" />
+                    <View style={styles.leftSpineShade} pointerEvents="none" />
+
+                    <View style={styles.pageTopMetaRow}>
+                      <View style={styles.finalePageRibbon}>
+                        <StoryIcon name="medal" size={16} />
+                        <Text style={styles.finalePageRibbonText}>THE END!</Text>
+                        <StoryIcon name="sparkle" size={15} />
+                      </View>
+                    </View>
+
+                    <View style={styles.finaleWhitCenter}>
+                      <Animated.View
+                        pointerEvents="none"
+                        style={[
+                          styles.sunburstWrap,
+                          {
+                            width: isTabletLandscape ? 186 : 206,
+                            height: isTabletLandscape ? 186 : 206,
+                            transform: [{ rotate: sunRotate }],
+                          },
+                        ]}
+                      >
+                        <FinaleSunburstSvg size={isTabletLandscape ? 186 : 206} />
+                      </Animated.View>
+                      <WhitMascot
+                        mood="cheer"
+                        size={isTabletLandscape ? 148 : 164}
+                        interactive
+                        onPress={() => setBurstTick(Date.now())}
+                      />
+                      {burstTick && (
+                        <View style={styles.burstOverlay} pointerEvents="none">
+                          <SnapBurst
+                            key={burstTick}
+                            size={isTabletLandscape ? 150 : 164}
+                          />
+                        </View>
+                      )}
+                    </View>
+
+                    {renderStoryProse(
+                      'Hooray! Whit found the golden treasure chest and made a brand-new friend!',
+                      'What a wonderful day in Whit’s World!'
+                    )}
+
+                    <View style={styles.trophyStrip}>
+                      {activeAdventure.stops.map((stop, idx) => {
+                        const meta = GAMES.find((g) => g.id === stop.gameId);
+                        return (
+                          <Pressable
+                            key={`${stop.gameId}-${idx}`}
+                            onPress={() => handleTurnToPage(idx)}
+                            style={styles.trophyChip}
+                          >
+                            <View style={styles.trophyThumbWrap}>
+                              <Image
+                                source={STORYBOOK_GAME_ICONS[stop.gameId]}
+                                style={styles.fillImg}
+                                resizeMode="cover"
+                              />
+                            </View>
+                            <View style={styles.trophyCheckDot}>
+                              <StoryIcon name="check" size={9} color="#FFFFFF" />
+                            </View>
+                            <Text style={styles.trophyLabel} numberOfLines={1}>
+                              {meta?.title ?? ''}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {/* Center Stitched Spine Gutter */}
+                  <View style={styles.centerSpineCrease} pointerEvents="none" />
+
+                  {/* RIGHT FINALE PAGE: Treasure Rewards + Read a New Book + Bonus Play Pages */}
+                  <View style={[styles.bookPage, styles.rightPage]}>
+                    <PageCornerFlourish corner="tr" />
+                    <PageCornerFlourish corner="br" />
+                    <View style={styles.rightSpineShade} pointerEvents="none" />
+
+                    <View style={styles.pageTopMetaRow}>
+                      {renderPageBookmarkBar()}
+                    </View>
+
+                    <View style={styles.finaleRewardsStack}>
+                      <View style={styles.bonusStarsPill}>
+                        <View style={styles.bonusChestMini}>
+                          <Image
+                            source={STORYBOOK_ASSETS.iconToybox}
+                            style={styles.fillImg}
+                            resizeMode="cover"
+                          />
+                        </View>
+                        <StarIcon size={22} filled />
+                        <StarIcon size={22} filled />
+                        <Text style={styles.bonusStarsText}>+2 Bonus Stars!</Text>
+                      </View>
+
+                      {activeAdventure.bonusSticker && (
+                        <View style={styles.bonusStickerCard}>
+                          <ZooExhibitAnimalSvg
+                            animal={activeAdventure.bonusSticker as ExhibitAnimalKind}
+                            size={46}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <View style={styles.eyebrowRow}>
+                              <StoryIcon name="gift" size={13} />
+                              <Text style={styles.stickerEyebrow}>NEW ZOO FRIEND!</Text>
+                            </View>
+                            <Text style={styles.rewardTitle} numberOfLines={1}>
+                              {getAnimalDisplayName(activeAdventure.bonusSticker)} Joined!
+                            </Text>
+                          </View>
+                        </View>
+                      )}
+
+                      {unlockedHatMeta && (
+                        <View style={styles.bonusHatCard}>
+                          <WhitAccessorySvg accessory={unlockedHatMeta.id} size={40} />
+                          <View style={{ flex: 1 }}>
+                            <View style={styles.eyebrowRow}>
+                              <StoryIcon name="sparkle" size={13} />
+                              <Text style={styles.hatEyebrow}>NEW HAT UNLOCKED!</Text>
+                            </View>
+                            <Text style={styles.rewardTitle} numberOfLines={1}>
+                              {unlockedHatMeta.label}
+                            </Text>
+                          </View>
+                          <TactileButton
+                            onPress={handleWearNewHat}
+                            accessibilityLabel={`Put ${unlockedHatMeta.label} on Whit`}
+                          >
+                            <View
+                              style={[
+                                styles.wearBtn,
+                                wearingUnlockedHat && styles.wearBtnOn,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.wearBtnText,
+                                  wearingUnlockedHat && { color: '#195428' },
+                                ]}
+                              >
+                                {wearingUnlockedHat ? 'On!' : 'Wear It!'}
+                              </Text>
+                            </View>
+                          </TactileButton>
+                        </View>
+                      )}
+                    </View>
+
+                    <Animated.View
+                      style={[
+                        styles.rightCtaWrap,
+                        { transform: [{ scale: ctaPulse }] },
+                      ]}
+                    >
+                      <TactileButton
+                        onPress={startNewAdventureFromFinale}
+                        accessibilityLabel="Read a brand-new storybook with Whit"
+                        style={{ width: '100%' }}
+                      >
+                        <View style={styles.primaryCta}>
+                          <View style={styles.primaryCtaSheen} pointerEvents="none" />
+                          <View style={styles.ctaPlayMedallion}>
+                            <PlayNextIcon size={19} color={COLORS.woodDark} />
+                          </View>
+                          <Text style={styles.primaryCtaText} numberOfLines={1}>
+                            Read a New Book!
+                          </Text>
+                        </View>
+                      </TactileButton>
+                    </Animated.View>
+
+                    <View style={styles.bonusTreatsSection}>
+                      <Text style={styles.bonusTreatsHeading}>
+                        Or Try a Bonus Creative Page:
+                      </Text>
+                      <View style={styles.bonusTreatsRow}>
+                        {ADVENTURE_BONUS_TREATS.map((treat) => (
+                          <TactileButton
+                            key={treat.gameId}
+                            onPress={() => openAdventureBonusTreat(treat.gameId)}
+                            accessibilityLabel={`Play ${treat.label}`}
+                            style={{ flex: 1 }}
+                          >
+                            <View
+                              style={[
+                                styles.bonusTreatCard,
+                                {
+                                  backgroundColor: treat.bg,
+                                  borderColor: treat.border,
+                                },
+                              ]}
+                            >
+                              <View style={styles.bonusTreatThumb}>
+                                <Image
+                                  source={STORYBOOK_GAME_ICONS[treat.gameId]}
+                                  style={styles.fillImg}
+                                  resizeMode="cover"
+                                />
+                              </View>
+                              <Text style={styles.bonusTreatTitle} numberOfLines={1}>
+                                {treat.label.replace('Zoo ', '')}
+                              </Text>
+                            </View>
+                          </TactileButton>
+                        ))}
+                      </View>
+                    </View>
+
+                    {adventuresCompletedToday > 0 && (
+                      <Text style={styles.dailyCountNote}>
+                        {adventuresCompletedToday === 1
+                          ? '1 Whit Storybook read today!'
+                          : `${adventuresCompletedToday} Whit Storybooks read today!`}
+                      </Text>
+                    )}
+                  </View>
+                </>
+              ) : (
+                /* ACTIVE CHAPTER SPREAD (PAGES 1, 2, OR 3) */
+                activePageStop &&
+                activePageMeta &&
+                activePageBeat && (
+                  <>
+                    {/* LEFT PAGE: Illustrated Watercolor Story Scene + Short 2-Line Picture-Book Story */}
+                    <View style={[styles.bookPage, styles.leftPage]}>
+                      <PageCornerFlourish corner="tl" />
+                      <PageCornerFlourish corner="bl" />
+                      <View style={styles.leftSpineShade} pointerEvents="none" />
+
+                      <View style={styles.pageTopMetaRow}>
+                        <View style={styles.chapterPill}>
+                          <Text style={styles.chapterPillText}>
+                            {activePageBeat.chapterTag}
+                          </Text>
+                        </View>
+                        <Pressable
+                          onPress={() => speakPageCue(displayedPage, false)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Hear Whit cheer for this page"
+                          style={styles.pageVoiceBtn}
+                        >
+                          <SoundIcon muted={isMuted} size={15} color={COLORS.woodDark} />
+                        </Pressable>
+                      </View>
+
+                      {renderIllustratedScene(
+                        activePageBeat.backdropKey,
+                        activePageBeat.friendAnimal,
+                        activePageBeat.friendName,
+                        isTabletLandscape ? 218 : 254
+                      )}
+
+                      {renderStoryProse(
+                        activePageBeat.storyLine,
+                        isDisplayedPageDone
+                          ? activePageBeat.doneLine
+                          : activePageBeat.promptLine
+                      )}
+
+                      <View style={styles.pageFooterRow}>
+                        {displayedPage > 0 ? (
+                          <Pressable
+                            onPress={() => handleTurnToPage(displayedPage - 1)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Turn back to previous page"
+                            style={styles.pageCornerNav}
+                          >
+                            <Text style={styles.pageCornerNavText}>
+                              ← Page {displayedPage}
+                            </Text>
+                          </Pressable>
+                        ) : (
+                          <Text style={styles.pageNumberMuted}>
+                            Page {displayedPage + 1}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+
+                    {/* Center Stitched Spine Crease */}
+                    <View style={styles.centerSpineCrease} pointerEvents="none" />
+
+                    {/* RIGHT PAGE: Page Bookmark Stepper + Illustrated Game Portal + Giant Play CTA */}
+                    <View style={[styles.bookPage, styles.rightPage]}>
+                      <PageCornerFlourish corner="tr" />
+                      <PageCornerFlourish corner="br" />
+                      <View style={styles.rightSpineShade} pointerEvents="none" />
+
+                      <View style={styles.pageTopMetaRow}>
+                        {renderPageBookmarkBar()}
+                      </View>
+
+                      {/* Framed Watercolor Game Pop-Up Window */}
+                      <TactileButton
+                        onPress={
+                          isDisplayedPageCurrent
+                            ? launchCurrentAdventureStop
+                            : () => handleTurnToPage(currentTargetPage)
+                        }
+                        accessibilityLabel={
+                          isDisplayedPageCurrent
+                            ? `Play ${activePageMeta.title}`
+                            : `Turn to Page ${currentTargetPage + 1}`
+                        }
+                        style={styles.gamePortalWrap}
+                      >
+                        <View
+                          style={[
+                            styles.gamePortalCard,
+                            {
+                              backgroundColor: activePageMeta.plaqueBg,
+                              borderColor: isDisplayedPageDone
+                                ? '#2E7D3B'
+                                : activePageMeta.plaqueBorder,
+                            },
+                          ]}
+                        >
+                          {activePageStop.isFreeSample && !isDisplayedPageDone && (
+                            <View style={styles.samplePill}>
+                              <StoryIcon name="gift" size={12} />
+                              <Text style={styles.samplePillText}>Free Try</Text>
+                            </View>
+                          )}
+
+                          <View
+                            style={[
+                              styles.gamePortalArtBox,
+                              isTabletLandscape && { height: 186 },
+                            ]}
+                          >
+                            <Image
+                              source={STORYBOOK_GAME_ICONS[activePageStop.gameId]}
+                              style={styles.fillImg}
+                              resizeMode="cover"
+                            />
+                            <View style={styles.thumbSheen} pointerEvents="none" />
+                            {isDisplayedPageDone && (
+                              <View style={styles.doneStampOverlay}>
+                                <View style={styles.doneStampBadge}>
+                                  <StarIcon size={28} filled />
+                                  <Text style={styles.doneStampText}>DONE!</Text>
+                                </View>
+                              </View>
+                            )}
+                          </View>
+
+                          <View style={styles.gamePortalLabelRow}>
+                            <Text style={styles.gamePortalTitle} numberOfLines={1}>
+                              {activePageMeta.title}
+                            </Text>
+                            <View style={styles.gamePortalRolePill}>
+                              <Text style={styles.gamePortalRoleText}>
+                                {isDisplayedPageDone
+                                  ? 'COMPLETE!'
+                                  : activePageStop.roleLabel}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                      </TactileButton>
+
+                      {/* Primary Action: Play This Page's Game OR Turn Forward to Active Page */}
+                      <Animated.View
+                        style={[
+                          styles.rightCtaWrap,
+                          { transform: [{ scale: ctaPulse }] },
+                        ]}
+                      >
+                        <TactileButton
+                          onPress={
+                            isDisplayedPageCurrent
+                              ? launchCurrentAdventureStop
+                              : () => handleTurnToPage(currentTargetPage)
+                          }
+                          accessibilityLabel={
+                            isDisplayedPageCurrent
+                              ? `Play ${activePageMeta.title}`
+                              : `Turn to Page ${currentTargetPage + 1}`
+                          }
+                          style={{ width: '100%' }}
+                        >
+                          <View
+                            style={[
+                              styles.primaryCta,
+                              !isDisplayedPageCurrent && styles.turnForwardCta,
+                            ]}
+                          >
+                            <View style={styles.primaryCtaSheen} pointerEvents="none" />
+                            <View style={styles.ctaPlayMedallion}>
+                              <PlayNextIcon size={19} color={COLORS.woodDark} />
+                            </View>
+                            <Text style={styles.primaryCtaText} numberOfLines={1}>
+                              {isDisplayedPageCurrent
+                                ? `Play ${activePageMeta.title}!`
+                                : isFinished
+                                ? 'Turn to The End!'
+                                : `Turn to Page ${currentTargetPage + 1}!`}
+                            </Text>
+                          </View>
+                        </TactileButton>
+                      </Animated.View>
+
+                      <View style={styles.pageFooterRowRight}>
+                        {displayedPage < currentTargetPage ? (
+                          <Pressable
+                            onPress={() => handleTurnToPage(displayedPage + 1)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Turn to next page"
+                            style={styles.pageCornerNav}
+                          >
+                            <Text style={styles.pageCornerNavText}>
+                              {displayedPage + 1 >= activeAdventure.stops.length
+                                ? 'The End →'
+                                : `Page ${displayedPage + 2} →`}
+                            </Text>
+                          </Pressable>
+                        ) : (
+                          <Text style={styles.pageNumberMuted}>
+                            {displayedPage < 2
+                              ? `Next: Page ${displayedPage + 2}`
+                              : 'Next: Treasure Finale!'}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  </>
+                )
+              )}
+
+              {/* PHYSICAL SPINE-HINGED PARCHMENT PAGE-TURN OVERLAY */}
+              {isTurning && (
+                <View style={styles.pageTurnOverlay} pointerEvents="none">
+                  {/* Dynamic Spine Shadow Sweep */}
+                  <Animated.View
+                    style={[
+                      styles.spineTurnShadow,
+                      { opacity: turnShadowOpacity },
+                    ]}
+                  />
+                  {/* Right Half Folding Inward to Spine */}
+                  <Animated.View
+                    style={[
+                      styles.turningLeafRight,
                       {
-                        width: isTablet ? 210 : 164,
-                        height: isTablet ? 210 : 164,
-                        transform: [{ rotate: sunRotate }],
+                        width: halfW,
+                        left: halfW,
+                        opacity: rightLeafOpacity,
+                        transform: [
+                          { translateX: rightLeafTranslateX },
+                          { scaleX: rightLeafScaleX },
+                        ],
                       },
                     ]}
                   >
-                    <FinaleSunburstSvg size={isTablet ? 210 : 164} />
-                  </Animated.View>
-                  <WhitMascot
-                    mood="cheer"
-                    size={isTablet ? 168 : 134}
-                    interactive
-                    onPress={() => setBurstTick(Date.now())}
-                  />
-                  {burstTick && (
-                    <View style={styles.burstOverlay} pointerEvents="none">
-                      <SnapBurst key={burstTick} size={isTablet ? 170 : 134} />
+                    <View style={styles.turningLeafLines}>
+                      <View style={styles.turningFakeLineWide} />
+                      <View style={styles.turningFakeLineMed} />
+                      <View style={styles.turningFakeLineShort} />
                     </View>
-                  )}
+                  </Animated.View>
+                  {/* Left Half Unfolding Outward from Spine */}
+                  <Animated.View
+                    style={[
+                      styles.turningLeafLeft,
+                      {
+                        width: halfW,
+                        left: 0,
+                        opacity: leftLeafOpacity,
+                        transform: [
+                          { translateX: leftLeafTranslateX },
+                          { scaleX: leftLeafScaleX },
+                        ],
+                      },
+                    ]}
+                  >
+                    <View style={styles.turningLeafLines}>
+                      <View style={styles.turningFakeLineWide} />
+                      <View style={styles.turningFakeLineMed} />
+                    </View>
+                  </Animated.View>
                 </View>
+              )}
+            </View>
+          </Animated.View>
+        </View>
+      ) : (
+        /* VIEW 3: PHONE SINGLE-PAGE PICTURE BOOK */
+        <ScrollView
+          style={{ flex: 1, width: '100%' }}
+          contentContainerStyle={styles.phoneScroll}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.phoneHardcoverBinding}>
+            <View style={styles.phoneRightPaperStack} pointerEvents="none" />
+            <View
+              style={styles.phoneParchmentPage}
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                if (w > 200) setSpreadWidth(w);
+              }}
+            >
+              <PageCornerFlourish corner="tl" />
+              <PageCornerFlourish corner="tr" />
+              <PageCornerFlourish corner="bl" />
+              <PageCornerFlourish corner="br" />
 
-                {/* Grand Treasure Rewards Stack */}
-                <View style={styles.finaleRewardsCol}>
-                  <View style={styles.bonusStarsPill}>
-                    <StarIcon size={isTablet ? 26 : 22} filled />
-                    <StarIcon size={isTablet ? 26 : 22} filled />
-                    <Text
+              {isViewingFinale ? (
+                /* PHONE "THE END!" GOLDEN PAGE */
+                <View style={styles.phoneContentStack}>
+                  <View style={styles.phoneTopRow}>
+                    <View style={styles.finalePageRibbon}>
+                      <StoryIcon name="medal" size={16} />
+                      <Text style={styles.finalePageRibbonText}>THE END!</Text>
+                      <StoryIcon name="sparkle" size={15} />
+                    </View>
+                    {renderPageBookmarkBar()}
+                  </View>
+
+                  <View style={styles.finaleWhitCenter}>
+                    <Animated.View
+                      pointerEvents="none"
                       style={[
-                        styles.bonusStarsText,
-                        isTablet && { fontSize: 18 },
+                        styles.sunburstWrap,
+                        { width: 158, height: 158, transform: [{ rotate: sunRotate }] },
                       ]}
                     >
-                      +2 Bonus Stars!
-                    </Text>
+                      <FinaleSunburstSvg size={158} />
+                    </Animated.View>
+                    <WhitMascot
+                      mood="cheer"
+                      size={128}
+                      interactive
+                      onPress={() => setBurstTick(Date.now())}
+                    />
+                  </View>
+
+                  {renderStoryProse(
+                    'Hooray! Whit found the golden treasure chest and made a new friend!',
+                    'What a wonderful day in Whit’s World!',
+                    true
+                  )}
+
+                  <View style={styles.bonusStarsPill}>
+                    <View style={styles.bonusChestMini}>
+                      <Image
+                        source={STORYBOOK_ASSETS.iconToybox}
+                        style={styles.fillImg}
+                        resizeMode="cover"
+                      />
+                    </View>
+                    <StarIcon size={20} filled />
+                    <StarIcon size={20} filled />
+                    <Text style={styles.bonusStarsText}>+2 Bonus Stars!</Text>
                   </View>
 
                   {activeAdventure.bonusSticker && (
                     <View style={styles.bonusStickerCard}>
                       <ZooExhibitAnimalSvg
                         animal={activeAdventure.bonusSticker as ExhibitAnimalKind}
-                        size={isTablet ? 52 : 42}
+                        size={42}
                       />
                       <View style={{ flex: 1 }}>
-                        <View style={styles.eyebrowRow}>
-                          <StoryIcon name="gift" size={14} />
-                          <Text style={styles.stickerEyebrow}>NEW ZOO FRIEND!</Text>
-                        </View>
+                        <Text style={styles.stickerEyebrow}>NEW ZOO FRIEND!</Text>
                         <Text style={styles.rewardTitle} numberOfLines={1}>
                           {getAnimalDisplayName(activeAdventure.bonusSticker)} Joined!
                         </Text>
@@ -536,35 +1520,21 @@ export const WhitAdventureTrail: React.FC = () => {
 
                   {unlockedHatMeta && (
                     <View style={styles.bonusHatCard}>
-                      <WhitAccessorySvg
-                        accessory={unlockedHatMeta.id}
-                        size={isTablet ? 44 : 36}
-                      />
+                      <WhitAccessorySvg accessory={unlockedHatMeta.id} size={36} />
                       <View style={{ flex: 1 }}>
-                        <View style={styles.eyebrowRow}>
-                          <StoryIcon name="sparkle" size={14} />
-                          <Text style={styles.hatEyebrow}>NEW HAT UNLOCKED!</Text>
-                        </View>
+                        <Text style={styles.hatEyebrow}>NEW HAT UNLOCKED!</Text>
                         <Text style={styles.rewardTitle} numberOfLines={1}>
                           {unlockedHatMeta.label}
                         </Text>
                       </View>
-                      <TactileButton
-                        onPress={handleWearNewHat}
-                        accessibilityLabel={`Put ${unlockedHatMeta.label} on Whit`}
-                      >
+                      <TactileButton onPress={handleWearNewHat}>
                         <View
                           style={[
                             styles.wearBtn,
                             wearingUnlockedHat && styles.wearBtnOn,
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.wearBtnText,
-                              wearingUnlockedHat && { color: '#195428' },
-                            ]}
-                          >
+                          <Text style={styles.wearBtnText}>
                             {wearingUnlockedHat ? 'On!' : 'Wear It!'}
                           </Text>
                         </View>
@@ -572,548 +1542,156 @@ export const WhitAdventureTrail: React.FC = () => {
                     </View>
                   )}
 
-                  {/* Completed 3-stop mini trophy medallions */}
-                  <View style={styles.trophyStrip}>
-                    {activeAdventure.stops.map((stop, idx) => {
-                      const meta = GAMES.find((g) => g.id === stop.gameId);
-                      return (
-                        <View key={`${stop.gameId}-${idx}`} style={styles.trophyChip}>
-                          <View style={styles.trophyThumbWrap}>
-                            <Image
-                              source={STORYBOOK_GAME_ICONS[stop.gameId]}
-                              style={styles.fillImg}
-                              resizeMode="cover"
-                            />
-                          </View>
-                          <View style={styles.trophyCheckDot}>
-                            <StoryIcon name="check" size={10} color="#FFFFFF" />
-                          </View>
-                          <Text style={styles.trophyLabel} numberOfLines={1}>
-                            {meta?.title ?? ''}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                </View>
-              </View>
-
-              {/* Primary Finale Action: Fresh New Adventure */}
-              <Animated.View
-                style={[
-                  styles.finaleCtaWrap,
-                  { transform: [{ scale: ctaPulse }] },
-                ]}
-              >
-                <TactileButton
-                  onPress={startNewAdventureFromFinale}
-                  accessibilityLabel="Start a new 3-stop adventure with Whit"
-                  style={{ width: '100%' }}
-                >
-                  <View style={[styles.primaryCta, isTablet && styles.primaryCtaTablet]}>
-                    <View style={styles.primaryCtaSheen} pointerEvents="none" />
-                    <View style={[styles.ctaPlayMedallion, isTablet && styles.ctaPlayMedallionTablet]}>
-                      <PlayNextIcon size={isTablet ? 22 : 18} color={COLORS.woodDark} />
-                    </View>
-                    <Text
-                      style={[
-                        styles.primaryCtaText,
-                        isTablet && styles.primaryCtaTextTablet,
-                      ]}
-                    >
-                      Start New Adventure!
-                    </Text>
-                  </View>
-                </TactileButton>
-              </Animated.View>
-
-              {/* Bonus Creative Play Treats with watercolor preview windows */}
-              <View style={styles.bonusTreatsSection}>
-                <View style={styles.bonusTreatsHeadingPill}>
-                  <StoryIcon name="sparkle" size={14} />
-                  <Text style={styles.bonusTreatsHeading}>
-                    Or Enjoy a Creative Bonus Treat:
-                  </Text>
-                </View>
-                <View style={styles.bonusTreatsRow}>
-                  {ADVENTURE_BONUS_TREATS.map((treat) => (
+                  <Animated.View style={{ width: '100%', transform: [{ scale: ctaPulse }] }}>
                     <TactileButton
-                      key={treat.gameId}
-                      onPress={() => openAdventureBonusTreat(treat.gameId)}
-                      accessibilityLabel={`Play ${treat.label}`}
-                      style={styles.bonusTreatCol}
+                      onPress={startNewAdventureFromFinale}
+                      accessibilityLabel="Read a new book"
+                      style={{ width: '100%' }}
+                    >
+                      <View style={styles.primaryCta}>
+                        <View style={styles.primaryCtaSheen} pointerEvents="none" />
+                        <View style={styles.ctaPlayMedallion}>
+                          <PlayNextIcon size={18} color={COLORS.woodDark} />
+                        </View>
+                        <Text style={styles.primaryCtaText}>Read a New Book!</Text>
+                      </View>
+                    </TactileButton>
+                  </Animated.View>
+                </View>
+              ) : (
+                /* PHONE ACTIVE STORY PAGE */
+                activePageStop &&
+                activePageMeta &&
+                activePageBeat && (
+                  <View style={styles.phoneContentStack}>
+                    <View style={styles.phoneTopRow}>
+                      <View style={styles.chapterPill}>
+                        <Text style={styles.chapterPillText}>
+                          PAGE {displayedPage + 1} OF 3
+                        </Text>
+                      </View>
+                      {renderPageBookmarkBar()}
+                    </View>
+
+                    {renderIllustratedScene(
+                      activePageBeat.backdropKey,
+                      activePageBeat.friendAnimal,
+                      activePageBeat.friendName,
+                      158,
+                      true
+                    )}
+
+                    {renderStoryProse(
+                      activePageBeat.storyLine,
+                      isDisplayedPageDone
+                        ? activePageBeat.doneLine
+                        : activePageBeat.promptLine,
+                      true
+                    )}
+
+                    {/* Compact Illustrated Game Portal Strip */}
+                    <TactileButton
+                      onPress={
+                        isDisplayedPageCurrent
+                          ? launchCurrentAdventureStop
+                          : () => handleTurnToPage(currentTargetPage)
+                      }
+                      style={{ width: '100%' }}
                     >
                       <View
                         style={[
-                          styles.bonusTreatCard,
+                          styles.phoneGameStrip,
                           {
-                            backgroundColor: treat.bg,
-                            borderColor: treat.border,
+                            backgroundColor: activePageMeta.plaqueBg,
+                            borderColor: isDisplayedPageDone
+                              ? '#2E7D3B'
+                              : activePageMeta.plaqueBorder,
                           },
                         ]}
                       >
-                        <View style={styles.bonusTreatThumb}>
+                        <View style={styles.phoneGameThumb}>
                           <Image
-                            source={STORYBOOK_GAME_ICONS[treat.gameId]}
+                            source={STORYBOOK_GAME_ICONS[activePageStop.gameId]}
                             style={styles.fillImg}
                             resizeMode="cover"
                           />
                         </View>
-                        <Text style={styles.bonusTreatTitle} numberOfLines={1}>
-                          {treat.label}
-                        </Text>
-                      </View>
-                    </TactileButton>
-                  ))}
-                </View>
-              </View>
-
-              {adventuresCompletedToday > 0 && (
-                <View style={styles.dailyCountChip}>
-                  <StarIcon size={14} filled />
-                  <Text style={styles.dailyCountNote}>
-                    {adventuresCompletedToday === 1
-                      ? '1 Zoo Adventure completed today!'
-                      : `${adventuresCompletedToday} Zoo Adventures completed today!`}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-        </ScrollView>
-      ) : isWideTrail ? (
-        /* TABLET HORIZONTAL STORYBOOK STEPPING-STONE MAP */
-        <View style={styles.tabletStageOuter}>
-          <View style={styles.woodFrameOuter}>
-            <WoodFrameRivets />
-            <View
-              style={[styles.mapBoard, isTabletLandscape && styles.mapBoardLandscape]}
-            >
-              {/* Hand-painted watercolor jungle meadow map backdrop */}
-              <Image
-                source={STORYBOOK_ASSETS.bgAdventureMap}
-                style={styles.mapBgImage}
-                resizeMode="cover"
-              />
-              <View style={styles.mapBgVeil} pointerEvents="none" />
-
-              {/* Friendly Storybook Parchment Ribbon Banner */}
-              <View style={styles.promptBanner}>
-                <View style={styles.promptBannerDot} />
-                <StoryIcon name="sparkle" size={18} />
-                <Text style={styles.promptBannerText}>
-                  {activeAdventure.currentIndex === 0
-                    ? 'Tap Stop 1 to start your 3-stop journey with Whit!'
-                    : activeAdventure.currentIndex === 1
-                    ? 'Awesome warm-up! Ready for Stop 2 with Whit?'
-                    : 'Almost at the treasure! Ready for the Final Stop?'}
-                </Text>
-                <View style={styles.promptBannerDot} />
-              </View>
-
-              {/* Animated Whit Meadow Walking Lane aligned above the 3 stop medallions */}
-              <View
-                style={[styles.whitLane, { height: whitLaneSize + 6 }]}
-                onLayout={(e) => {
-                  const w = e.nativeEvent.layout.width;
-                  if (w > 200) setLaneWidth(w);
-                }}
-              >
-                <Animated.View
-                  style={[
-                    styles.whitWalker,
-                    {
-                      width: whitLaneSize,
-                      height: whitLaneSize,
-                      transform: [{ translateX: whitTranslateX }],
-                    },
-                  ]}
-                >
-                  <WhitMascot
-                    mood={isWalking ? 'trot' : 'wave'}
-                    size={whitLaneSize}
-                    interactive
-                    onPress={() => setBurstTick(Date.now())}
-                  />
-                  {burstTick && !isWalking && (
-                    <View style={styles.burstOverlay} pointerEvents="none">
-                      <SnapBurst key={burstTick} size={whitLaneSize} />
-                    </View>
-                  )}
-                </Animated.View>
-              </View>
-
-              {/* Winding Stepping-Stone Path + 3 Illustrated Stop Medallions + Illustrated Treasure Chest Goal */}
-              <View style={styles.tabletStopsZone}>
-                <View style={styles.trailSvgOverlay} pointerEvents="none">
-                  <TabletTrailPathSvg
-                    completedCount={activeAdventure.completedStops.length}
-                  />
-                </View>
-
-                <View style={styles.tabletStopsRow}>
-                  {activeAdventure.stops.map((stop, idx) => {
-                    const meta = GAMES.find((g) => g.id === stop.gameId);
-                    if (!meta) return null;
-                    const done = activeAdventure.completedStops.includes(idx);
-                    const active = idx === activeAdventure.currentIndex;
-                    const upcoming = !done && !active;
-
-                    return (
-                      <Animated.View
-                        key={`${stop.gameId}-${idx}`}
-                        style={[
-                          styles.tabletStopCol,
-                          active && {
-                            transform: [{ translateY: activeCardBob }],
-                            zIndex: 10,
-                          },
-                        ]}
-                      >
-                        <TactileButton
-                          onPress={active ? launchCurrentAdventureStop : undefined}
-                          disabled={!active}
-                          accessibilityLabel={
-                            active
-                              ? `Play Stop ${idx + 1}: ${meta.title}`
-                              : done
-                              ? `Completed Stop ${idx + 1}: ${meta.title}`
-                              : `Upcoming Stop ${idx + 1}: ${meta.title}`
-                          }
-                          style={{ width: '100%' }}
-                        >
-                          <View
-                            style={[
-                              styles.stopCard,
-                              {
-                                backgroundColor: meta.plaqueBg,
-                                borderColor: active
-                                  ? '#D99114'
-                                  : done
-                                  ? '#2E7D3B'
-                                  : meta.plaqueBorder,
-                              },
-                              active && styles.stopCardActive,
-                              done && styles.stopCardDone,
-                              upcoming && styles.stopCardUpcoming,
-                            ]}
-                          >
-                            {/* Top-left numbered / completed medallion badge */}
-                            <View
-                              style={[
-                                styles.stopNumBadge,
-                                done && styles.stopNumBadgeDone,
-                                active && styles.stopNumBadgeActive,
-                              ]}
-                            >
-                              {done ? (
-                                <StoryIcon name="check" size={16} color="#FFFFFF" />
-                              ) : (
-                                <Text
-                                  style={[
-                                    styles.stopNumText,
-                                    active && { color: COLORS.woodDark },
-                                  ]}
-                                >
-                                  {idx + 1}
-                                </Text>
-                              )}
-                            </View>
-
-                            {/* Free Try badge if Starter Pack sample stop */}
-                            {stop.isFreeSample && !done && (
-                              <View style={styles.samplePill}>
-                                <StoryIcon name="gift" size={11} />
-                                <Text style={styles.samplePillText}>Free Try</Text>
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.eyebrowRow}>
+                            <Text style={styles.phoneStopRole} numberOfLines={1}>
+                              {isDisplayedPageDone
+                                ? 'PAGE COMPLETE!'
+                                : activePageStop.roleLabel.toUpperCase()}
+                            </Text>
+                            {activePageStop.isFreeSample && !isDisplayedPageDone && (
+                              <View style={styles.phoneSampleTag}>
+                                <Text style={styles.phoneSampleTagText}>Free Try</Text>
                               </View>
                             )}
-
-                            {/* Watercolor Game Exhibit Preview with glossy top sheen */}
-                            <View
-                              style={[
-                                styles.stopThumbWrap,
-                                isTabletLandscape && { height: 106 },
-                              ]}
-                            >
-                              <Image
-                                source={STORYBOOK_GAME_ICONS[stop.gameId]}
-                                style={styles.fillImg}
-                                resizeMode="cover"
-                              />
-                              <View style={styles.thumbSheen} pointerEvents="none" />
-                              {done && (
-                                <View style={styles.doneTint}>
-                                  <StarIcon size={36} filled />
-                                </View>
-                              )}
-                            </View>
-
-                            <View
-                              style={[
-                                styles.stopRolePill,
-                                active && styles.stopRolePillActive,
-                                done && styles.stopRolePillDone,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.stopRoleTag,
-                                  active && styles.stopRoleTagActive,
-                                  done && styles.stopRoleTagDone,
-                                ]}
-                                numberOfLines={1}
-                              >
-                                {active
-                                  ? 'UP NEXT!'
-                                  : done
-                                  ? 'COMPLETE!'
-                                  : stop.roleLabel}
-                              </Text>
-                            </View>
-                            <Text style={styles.stopTitle} numberOfLines={1}>
-                              {meta.title}
-                            </Text>
                           </View>
-                        </TactileButton>
-                      </Animated.View>
-                    );
-                  })}
-
-                  {/* End-of-Trail Illustrated Golden Treasure Chest Goal */}
-                  <View style={styles.treasureGoalCol}>
-                    <View style={styles.treasureHalo} pointerEvents="none" />
-                    <View style={styles.treasureGoalMedallion}>
-                      <Image
-                        source={STORYBOOK_ASSETS.iconToybox}
-                        style={styles.fillImg}
-                        resizeMode="cover"
-                      />
-                    </View>
-                    <View style={styles.treasureLabelRibbon}>
-                      <Text style={styles.treasureGoalLabel}>+2 Stars</Text>
-                      <Text style={styles.treasureGoalSub}>& Friend!</Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-
-              {/* Giant Sculpted Emerald-and-Gold Launch Plaque */}
-              {currentMeta && (
-                <Animated.View
-                  style={[
-                    styles.launchCtaWrap,
-                    { transform: [{ scale: ctaPulse }] },
-                  ]}
-                >
-                  <TactileButton
-                    onPress={launchCurrentAdventureStop}
-                    accessibilityLabel={`Play ${currentMeta.title}`}
-                    style={{ width: '100%' }}
-                  >
-                    <View style={[styles.primaryCta, styles.primaryCtaTablet]}>
-                      <View style={styles.primaryCtaSheen} pointerEvents="none" />
-                      <View style={[styles.ctaPlayMedallion, styles.ctaPlayMedallionTablet]}>
-                        <PlayNextIcon size={22} color={COLORS.woodDark} />
+                          <Text style={styles.phoneStopTitle} numberOfLines={1}>
+                            {activePageMeta.title}
+                          </Text>
+                        </View>
+                        <View style={styles.phoneArrowCircle}>
+                          <PlayNextIcon size={16} color={COLORS.woodDark} />
+                        </View>
                       </View>
-                      <Text style={[styles.primaryCtaText, styles.primaryCtaTextTablet]}>
-                        {activeAdventure.currentIndex === 0
-                          ? `Let's Play: ${currentMeta.title}!`
-                          : activeAdventure.currentIndex === 1
-                          ? `Next Stop: ${currentMeta.title}!`
-                          : `Final Stop: ${currentMeta.title}!`}
-                      </Text>
-                    </View>
-                  </TactileButton>
-                </Animated.View>
-              )}
-            </View>
-          </View>
-        </View>
-      ) : (
-        /* PHONE VERTICAL STEPPING-STONE TRAIL */
-        <ScrollView
-          style={{ flex: 1, width: '100%' }}
-          contentContainerStyle={styles.phoneScroll}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.phoneWoodFrameOuter}>
-            <WoodFrameRivets />
-            <View style={styles.phoneBoard}>
-              <Image
-                source={STORYBOOK_ASSETS.bgAdventureMap}
-                style={styles.mapBgImage}
-                resizeMode="cover"
-              />
-              <View style={styles.mapBgVeilPhone} pointerEvents="none" />
+                    </TactileButton>
 
-              {/* Friendly Whit Header + Storybook Speech Ribbon */}
-              <View style={styles.phoneWhitRow}>
-                <View style={{ width: 92, height: 92, alignItems: 'center', justifyContent: 'center' }}>
-                  <WhitMascot
-                    mood={isWalking ? 'trot' : 'wave'}
-                    size={92}
-                    interactive
-                    onPress={() => setBurstTick(Date.now())}
-                  />
-                </View>
-                <View style={styles.phoneSpeechPill}>
-                  <Text style={styles.phoneSpeechEyebrow} numberOfLines={1}>
-                    {activeAdventure.title.toUpperCase()} • STOP {activeAdventure.currentIndex + 1}/3
-                  </Text>
-                  <Text style={styles.phoneSpeechText}>
-                    {currentMeta
-                      ? activeAdventure.currentIndex === 0
-                        ? `Let's start with ${currentMeta.title}!`
-                        : activeAdventure.currentIndex === 1
-                        ? `Great job! Next up is ${currentMeta.title}!`
-                        : `Last stop: ${currentMeta.title} for your treasure!`
-                      : "Let's play!"}
-                  </Text>
-                </View>
-              </View>
-
-              {/* 3 Vertical Illustrated Trail Stops */}
-              <View style={styles.phoneStopsStack}>
-                {activeAdventure.stops.map((stop, idx) => {
-                  const meta = GAMES.find((g) => g.id === stop.gameId);
-                  if (!meta) return null;
-                  const done = activeAdventure.completedStops.includes(idx);
-                  const active = idx === activeAdventure.currentIndex;
-
-                  return (
-                    <React.Fragment key={`${stop.gameId}-${idx}`}>
+                    <Animated.View style={{ width: '100%', transform: [{ scale: ctaPulse }] }}>
                       <TactileButton
-                        onPress={active ? launchCurrentAdventureStop : undefined}
-                        disabled={!active}
+                        onPress={
+                          isDisplayedPageCurrent
+                            ? launchCurrentAdventureStop
+                            : () => handleTurnToPage(currentTargetPage)
+                        }
                         accessibilityLabel={
-                          active
-                            ? `Play Stop ${idx + 1}: ${meta.title}`
-                            : `Stop ${idx + 1}: ${meta.title}`
+                          isDisplayedPageCurrent
+                            ? `Play ${activePageMeta.title}`
+                            : `Turn to Page ${currentTargetPage + 1}`
                         }
                         style={{ width: '100%' }}
                       >
                         <View
                           style={[
-                            styles.phoneStopCard,
-                            {
-                              backgroundColor: meta.plaqueBg,
-                              borderColor: active
-                                ? '#D99114'
-                                : done
-                                ? '#2E7D3B'
-                                : meta.plaqueBorder,
-                            },
-                            active && styles.phoneStopCardActive,
-                            !done && !active && { opacity: 0.78 },
+                            styles.primaryCta,
+                            !isDisplayedPageCurrent && styles.turnForwardCta,
                           ]}
                         >
-                          <View style={styles.phoneStopThumb}>
-                            <Image
-                              source={STORYBOOK_GAME_ICONS[stop.gameId]}
-                              style={styles.fillImg}
-                              resizeMode="cover"
-                            />
-                            <View style={styles.thumbSheen} pointerEvents="none" />
+                          <View style={styles.primaryCtaSheen} pointerEvents="none" />
+                          <View style={styles.ctaPlayMedallion}>
+                            <PlayNextIcon size={18} color={COLORS.woodDark} />
                           </View>
-                          <View style={{ flex: 1 }}>
-                            <View style={styles.eyebrowRow}>
-                              <Text
-                                style={[styles.phoneStopRole, { flexShrink: 1 }]}
-                                numberOfLines={1}
-                              >
-                                {done
-                                  ? 'COMPLETE!'
-                                  : active
-                                  ? `STOP ${idx + 1} • UP NEXT`
-                                  : `STOP ${idx + 1} • ${stop.role === 'warmup' ? 'PUZZLE' : stop.role === 'discover' ? 'DISCOVER' : 'FINALE'}`}
-                              </Text>
-                              {stop.isFreeSample && !done && (
-                                <View style={styles.phoneSampleTag}>
-                                  <Text style={styles.phoneSampleTagText}>Free Try</Text>
-                                </View>
-                              )}
-                            </View>
-                            <Text style={styles.phoneStopTitle} numberOfLines={1}>
-                              {meta.title}
-                            </Text>
-                          </View>
-                          <View
-                            style={[
-                              styles.phoneStatusCircle,
-                              done && styles.phoneStatusDone,
-                              active && styles.phoneStatusActive,
-                            ]}
-                          >
-                            {done ? (
-                              <StoryIcon name="check" size={18} color="#FFFFFF" />
-                            ) : active ? (
-                              <PlayNextIcon size={18} color={COLORS.woodDark} />
-                            ) : (
-                              <Text style={styles.phoneStatusNum}>{idx + 1}</Text>
-                            )}
-                          </View>
+                          <Text style={styles.primaryCtaText} numberOfLines={1}>
+                            {isDisplayedPageCurrent
+                              ? `Play ${activePageMeta.title}!`
+                              : isFinished
+                              ? 'Turn to The End!'
+                              : `Turn to Page ${currentTargetPage + 1}!`}
+                          </Text>
                         </View>
                       </TactileButton>
-
-                      {idx < 2 && (
-                        <View style={styles.phoneConnector}>
-                          <View
-                            style={[
-                              styles.connectorDot,
-                              done && styles.connectorDotLit,
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.connectorDot,
-                              done && styles.connectorDotLit,
-                            ]}
-                          />
-                        </View>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-
-                {/* Illustrated Treasure Chest finish hint */}
-                <View style={styles.phoneTreasureRow}>
-                  <View style={styles.phoneTreasureThumb}>
-                    <Image
-                      source={STORYBOOK_ASSETS.iconToybox}
-                      style={styles.fillImg}
-                      resizeMode="cover"
-                    />
+                    </Animated.View>
                   </View>
-                  <Text style={styles.phoneTreasureText}>
-                    Finish all 3 stops for +2 Bonus Stars & a New Zoo Friend!
-                  </Text>
-                </View>
-              </View>
+                )
+              )}
 
-              {/* Primary Phone CTA */}
-              {currentMeta && (
+              {/* Phone Spine-Hinged Page-Turn Sheet */}
+              {isTurning && (
                 <Animated.View
+                  pointerEvents="none"
                   style={[
-                    styles.phoneCtaWrap,
-                    { transform: [{ scale: ctaPulse }] },
+                    styles.phoneTurningSheet,
+                    {
+                      opacity: phoneLeafOpacity,
+                      transform: [
+                        { translateX: phoneLeafTranslateX },
+                        { scaleX: phoneLeafScaleX },
+                      ],
+                    },
                   ]}
-                >
-                  <TactileButton
-                    onPress={launchCurrentAdventureStop}
-                    accessibilityLabel={`Play ${currentMeta.title}`}
-                    style={{ width: '100%' }}
-                  >
-                    <View style={styles.primaryCta}>
-                      <View style={styles.primaryCtaSheen} pointerEvents="none" />
-                      <View style={styles.ctaPlayMedallion}>
-                        <PlayNextIcon size={18} color={COLORS.woodDark} />
-                      </View>
-                      <Text style={styles.primaryCtaText} numberOfLines={1}>
-                        Play {currentMeta.title}!
-                      </Text>
-                    </View>
-                  </TactileButton>
-                </Animated.View>
+                />
               )}
             </View>
           </View>
@@ -1131,7 +1709,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   containerTablet: {
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   topBar: {
     flexDirection: 'row',
@@ -1145,8 +1723,8 @@ const styles = StyleSheet.create({
   },
   topBarTablet: {
     paddingHorizontal: 26,
-    paddingTop: 14,
-    paddingBottom: 8,
+    paddingTop: 12,
+    paddingBottom: 6,
     gap: 14,
   },
   homeBtn: {
@@ -1194,7 +1772,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   shuffleBtnTablet: {
-    height: 58,
+    height: 56,
     paddingHorizontal: 16,
     borderRadius: 20,
   },
@@ -1286,153 +1864,498 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  /* Carved Honey-Oak Wooden Map Frame */
-  woodFrameOuter: {
+  fillImg: {
     width: '100%',
-    maxWidth: 978,
-    backgroundColor: '#B87A3E',
-    borderRadius: 40,
-    borderWidth: 4,
-    borderColor: '#543217',
-    borderBottomWidth: 11,
-    padding: 9,
-    position: 'relative',
-    shadowColor: '#2B1B0E',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.28,
-    shadowRadius: 18,
-    elevation: 12,
+    height: '100%',
   },
-  phoneWoodFrameOuter: {
-    width: '100%',
-    backgroundColor: '#B87A3E',
-    borderRadius: 34,
-    borderWidth: 3.5,
-    borderColor: '#543217',
-    borderBottomWidth: 9,
-    padding: 7,
-    position: 'relative',
-    shadowColor: '#2B1B0E',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.24,
-    shadowRadius: 12,
-    elevation: 9,
-  },
-  finaleWoodOuter: {
-    maxWidth: 800,
-  },
-  woodRivet: {
-    position: 'absolute',
-    width: 11,
-    height: 11,
-    borderRadius: 5.5,
-    backgroundColor: '#FFE084',
-    borderWidth: 2,
-    borderColor: '#5E3817',
-    zIndex: 40,
-  },
-  woodRivetTL: { top: 8, left: 10 },
-  woodRivetTR: { top: 8, right: 10 },
-  woodRivetBL: { bottom: 8, left: 10 },
-  woodRivetBR: { bottom: 8, right: 10 },
-  mapBgImage: {
+  fillImgAbs: {
     position: 'absolute',
     top: 0,
     left: 0,
     width: '100%',
     height: '100%',
   },
-  mapBgVeil: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(255, 250, 236, 0.14)',
-  },
-  mapBgVeilPhone: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(255, 250, 236, 0.3)',
-  },
-  mapBgVeilFinale: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(255, 250, 236, 0.24)',
-  },
-  /* Tablet Horizontal Storybook Map */
-  tabletStageOuter: {
+  /* CLOSED CLOTHBOUND HARDCOVER STORYBOOK COVER */
+  coverStage: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 22,
-    paddingBottom: 14,
+    paddingHorizontal: 20,
+    paddingBottom: 18,
   },
-  mapBoard: {
+  closedBookOuter: {
     width: '100%',
-    backgroundColor: '#FDF6E2',
-    borderRadius: 30,
-    borderWidth: 2.5,
-    borderColor: '#7A4D23',
-    paddingHorizontal: 24,
-    paddingVertical: 18,
-    alignItems: 'center',
+    maxWidth: 344,
+    height: 492,
     position: 'relative',
+    paddingRight: 11,
+    paddingBottom: 8,
+  },
+  closedBookOuterTablet: {
+    maxWidth: 446,
+    height: 610,
+    paddingRight: 14,
+    paddingBottom: 10,
+  },
+  closedBookOuterLandscape: {
+    maxWidth: 420,
+    height: 560,
+  },
+  closedBookPageStack: {
+    position: 'absolute',
+    top: 10,
+    right: 0,
+    bottom: 2,
+    left: 18,
+    backgroundColor: '#F7ECD2',
+    borderTopRightRadius: 22,
+    borderBottomRightRadius: 22,
+    borderBottomLeftRadius: 16,
+    borderWidth: 3,
+    borderColor: '#6B4620',
+    justifyContent: 'space-evenly',
+    paddingVertical: 14,
+    shadowColor: '#241408',
+    shadowOffset: { width: 6, height: 12 },
+    shadowOpacity: 0.34,
+    shadowRadius: 18,
+    elevation: 14,
+  },
+  pageEdgeRule: {
+    height: 1.5,
+    backgroundColor: 'rgba(166, 129, 72, 0.32)',
+    width: '100%',
+  },
+  closedBookCoverShell: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: '#1F532E',
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
+    borderWidth: 4,
+    borderColor: '#12331B',
+    overflow: 'hidden',
+    shadowColor: '#1A0E06',
+    shadowOffset: { width: 4, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  closedBookSpine: {
+    width: 24,
+    backgroundColor: '#184224',
+    borderRightWidth: 3,
+    borderRightColor: '#0F2A16',
+    justifyContent: 'space-evenly',
+    alignItems: 'center',
+    paddingVertical: 32,
+  },
+  spineGoldBand: {
+    width: '100%',
+    height: 6,
+    backgroundColor: '#E5BC5B',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#8B621A',
+    opacity: 0.9,
+  },
+  closedBookFrontFace: {
+    flex: 1,
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 18,
     overflow: 'hidden',
   },
-  mapBoardLandscape: {
-    paddingVertical: 13,
-    paddingHorizontal: 22,
+  coverGoldInnerFrame: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    right: 10,
+    bottom: 10,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 224, 126, 0.72)',
   },
-  promptBanner: {
+  coverTitleCartouche: {
+    width: '94%',
+    backgroundColor: 'rgba(255, 250, 232, 0.94)',
+    borderRadius: 18,
+    borderWidth: 2.5,
+    borderColor: '#C48A26',
+    borderBottomWidth: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+    shadowColor: '#2B180A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
+    elevation: 5,
+  },
+  coverSeriesEyebrow: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#9C6214',
+    letterSpacing: 1,
+    marginBottom: 2,
+  },
+  coverBookTitle: {
+    fontSize: 19.5,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+    fontFamily: STORY_SERIF,
+    textAlign: 'center',
+  },
+  coverWhitCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: -6,
+  },
+  coverStampRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255, 245, 206, 0.96)',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 249, 230, 0.9)',
     borderRadius: 999,
+    borderWidth: 2,
+    borderColor: '#D4A143',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  coverMiniStamp: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#7A4D23',
+    overflow: 'hidden',
+    backgroundColor: '#FFF9EC',
+  },
+  coverChestStamp: {
+    borderColor: '#C48116',
+  },
+  coverStampDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#C48A26',
+  },
+  openBookBtnWrap: {
+    width: '86%',
+  },
+  openBookBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#3A9A4E',
+    borderRadius: 999,
+    borderWidth: 3.5,
+    borderColor: '#164420',
+    borderBottomWidth: 7,
+    paddingVertical: 11,
+    paddingHorizontal: 20,
+    position: 'relative',
+    shadowColor: '#14381B',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.34,
+    shadowRadius: 8,
+    elevation: 7,
+  },
+  openBookBtnText: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFDF5',
+    letterSpacing: 0.3,
+    textShadowColor: 'rgba(18, 58, 25, 0.42)',
+    textShadowOffset: { width: 0, height: 1.5 },
+    textShadowRadius: 1.5,
+  },
+  /* OPEN TWO-PAGE PICTURE BOOK SPREAD (TABLET) */
+  spreadStageOuter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+  },
+  hardcoverBinding: {
+    width: '100%',
+    maxWidth: 970,
+    backgroundColor: '#245932',
+    borderRadius: 30,
+    borderWidth: 4,
+    borderColor: '#13331B',
+    borderBottomWidth: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    position: 'relative',
+    shadowColor: '#1E1108',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.32,
+    shadowRadius: 18,
+    elevation: 14,
+  },
+  hardcoverBindingLandscape: {
+    paddingVertical: 9,
+  },
+  leftPaperStack: {
+    position: 'absolute',
+    left: 6,
+    top: 15,
+    bottom: 13,
+    width: 9,
+    backgroundColor: '#EFE1C0',
+    borderTopLeftRadius: 14,
+    borderBottomLeftRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#9C7A46',
+  },
+  rightPaperStack: {
+    position: 'absolute',
+    right: 6,
+    top: 15,
+    bottom: 13,
+    width: 9,
+    backgroundColor: '#EFE1C0',
+    borderTopRightRadius: 14,
+    borderBottomRightRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#9C7A46',
+  },
+  ribbonBookmarkTop: {
+    position: 'absolute',
+    top: -6,
+    left: '50%',
+    marginLeft: -10,
+    width: 20,
+    height: 18,
+    backgroundColor: '#C9443A',
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5,
+    borderWidth: 2,
+    borderColor: '#6D1D17',
+    zIndex: 45,
+  },
+  ribbonBookmarkTail: {
+    position: 'absolute',
+    bottom: -14,
+    left: '50%',
+    marginLeft: -9,
+    width: 18,
+    height: 20,
+    backgroundColor: '#C9443A',
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+    borderWidth: 2,
+    borderColor: '#6D1D17',
+    zIndex: 45,
+  },
+  openSpreadBox: {
+    width: '100%',
+    flexDirection: 'row',
+    backgroundColor: '#FFFBF0',
+    borderRadius: 20,
     borderWidth: 2.5,
-    borderColor: '#C48A2D',
-    borderBottomWidth: 4.5,
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    marginBottom: 4,
-    zIndex: 10,
-    shadowColor: '#543318',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.14,
-    shadowRadius: 5,
-    elevation: 3,
+    borderColor: '#8B622D',
+    overflow: 'hidden',
+    position: 'relative',
   },
-  promptBannerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#D69A32',
+  bookPage: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    backgroundColor: '#FFFBF0',
+    position: 'relative',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  promptBannerText: {
-    fontSize: 15,
+  leftPage: {
+    paddingRight: 22,
+  },
+  rightPage: {
+    paddingLeft: 22,
+  },
+  leftSpineShade: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: 20,
+    backgroundColor: 'rgba(128, 86, 36, 0.11)',
+  },
+  rightSpineShade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: 20,
+    backgroundColor: 'rgba(128, 86, 36, 0.09)',
+  },
+  centerSpineCrease: {
+    width: 3,
+    backgroundColor: 'rgba(94, 58, 22, 0.36)',
+  },
+  pageTopMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    zIndex: 6,
+  },
+  chapterPill: {
+    backgroundColor: '#FFF2C6',
+    borderRadius: 999,
+    borderWidth: 1.8,
+    borderColor: '#CFA049',
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+  },
+  chapterPillText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#7D4D14',
+    letterSpacing: 0.6,
+  },
+  pageVoiceBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFF4D2',
+    borderWidth: 2,
+    borderColor: '#C48F3A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  /* Interactive Bookmark Stepper on Right Page */
+  bookmarkBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F5E7C6',
+    borderRadius: 999,
+    borderWidth: 1.8,
+    borderColor: '#C99E57',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  bookmarkChip: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFFDF5',
+    borderWidth: 2,
+    borderColor: '#A87D3E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bookmarkChipDone: {
+    backgroundColor: '#3E9D4C',
+    borderColor: '#1E5B2A',
+  },
+  bookmarkChipCurrent: {
+    backgroundColor: '#FFE066',
+    borderColor: COLORS.woodDark,
+  },
+  bookmarkChipShowing: {
+    borderWidth: 2.8,
+    borderColor: '#7A3E0A',
+    transform: [{ scale: 1.1 }],
+  },
+  bookmarkChipLocked: {
+    opacity: 0.45,
+  },
+  bookmarkChipNum: {
+    fontSize: 11.5,
     fontWeight: '900',
     color: COLORS.woodDark,
   },
-  whitLane: {
+  bookmarkChipNumShowing: {
+    color: COLORS.woodDark,
+  },
+  bookmarkConnector: {
+    width: 8,
+    height: 2,
+    backgroundColor: '#C49A55',
+    borderRadius: 1,
+  },
+  bookmarkTreasureChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#FFF8DF',
+    borderRadius: 999,
+    borderWidth: 1.8,
+    borderColor: '#C49540',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    opacity: 0.65,
+  },
+  bookmarkTreasureReady: {
+    backgroundColor: '#FFE066',
+    borderColor: COLORS.woodDark,
+    opacity: 1,
+  },
+  bookmarkTreasureText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  /* Illustrated Story Scene Frame (Left Page) */
+  sceneFrameOuter: {
     width: '100%',
+    borderRadius: 22,
+    borderWidth: 3,
+    borderColor: '#B5833B',
+    borderBottomWidth: 5,
+    backgroundColor: '#E8CFA0',
+    padding: 4,
+    shadowColor: '#4A2B12',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  sceneFrameInner: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
     position: 'relative',
     justifyContent: 'flex-end',
-    marginBottom: -2,
-    zIndex: 20,
   },
-  whitWalker: {
+  sceneSoftWarmth: {
     position: 'absolute',
-    bottom: 0,
+    top: 0,
     left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 249, 226, 0.12)',
+  },
+  sceneActorsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-evenly',
+    paddingBottom: 8,
+    paddingHorizontal: 8,
+    zIndex: 5,
+  },
+  sceneActorWrap: {
+    position: 'relative',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
+  },
+  actorShadow: {
+    position: 'absolute',
+    bottom: 2,
+    width: '72%',
+    height: 12,
+    borderRadius: 999,
+    backgroundColor: 'rgba(68, 40, 14, 0.25)',
   },
   burstOverlay: {
     position: 'absolute',
@@ -1444,120 +2367,127 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 25,
   },
-  tabletStopsZone: {
-    width: '100%',
-    position: 'relative',
-    paddingVertical: 8,
-    zIndex: 10,
+  /* Classic Illustrated Drop-Cap Storybook Prose */
+  storyCopyBox: {
+    backgroundColor: 'rgba(255, 247, 224, 0.88)',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: 'rgba(196, 152, 74, 0.48)',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 6,
   },
-  trailSvgOverlay: {
-    position: 'absolute',
-    top: 22,
-    left: 0,
-    right: 0,
-    height: 130,
-    zIndex: 0,
+  storyCopyBoxCompact: {
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    gap: 4,
   },
-  tabletStopsRow: {
-    width: '100%',
+  inlineDropCap: {
+    fontSize: 26,
+    lineHeight: 26,
+    fontWeight: '900',
+    color: '#B56B0C',
+    fontFamily: STORY_SERIF,
+  },
+  inlineDropCapCompact: {
+    fontSize: 22,
+    lineHeight: 22,
+  },
+  storyLeadText: {
+    fontSize: 16.5,
+    lineHeight: 23,
+    fontWeight: '700',
+    color: COLORS.woodDark,
+    fontFamily: STORY_SERIF,
+  },
+  storyLeadTextCompact: {
+    fontSize: 14.5,
+    lineHeight: 20,
+  },
+  storyPromptText: {
+    fontSize: 14.5,
+    lineHeight: 20,
+    fontWeight: '900',
+    color: '#2B6E36',
+  },
+  storyPromptTextCompact: {
+    fontSize: 13,
+    lineHeight: 17.5,
+  },
+  pageFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 14,
-    zIndex: 2,
+    justifyContent: 'flex-start',
   },
-  tabletStopCol: {
-    flex: 1,
-    maxWidth: 230,
-  },
-  stopCard: {
-    width: '100%',
-    borderRadius: 26,
-    borderWidth: 3.5,
-    borderBottomWidth: 8,
-    padding: 8,
-    paddingBottom: 10,
+  pageFooterRowRight: {
+    flexDirection: 'row',
     alignItems: 'center',
-    position: 'relative',
-    shadowColor: '#2B1F14',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.24,
-    shadowRadius: 10,
-    elevation: 6,
+    justifyContent: 'flex-end',
   },
-  stopCardActive: {
-    borderWidth: 4.5,
-    borderBottomWidth: 10,
-    shadowColor: '#C47D0E',
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
+  pageNumberMuted: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#9C7B4A',
+    fontFamily: STORY_SERIF,
   },
-  stopCardDone: {
-    opacity: 0.96,
+  pageCornerNav: {
+    backgroundColor: '#F5E7C6',
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#C49A55',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
-  stopCardUpcoming: {
-    opacity: 0.84,
-  },
-  stopNumBadge: {
-    position: 'absolute',
-    top: -10,
-    left: -8,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.woodPale,
-    borderWidth: 3,
-    borderColor: COLORS.woodDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 12,
-    shadowColor: '#3A210D',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 4,
-  },
-  stopNumBadgeActive: {
-    backgroundColor: '#FFE066',
-    borderColor: COLORS.woodDark,
-  },
-  stopNumBadgeDone: {
-    backgroundColor: '#3E9D4C',
-    borderColor: '#1E5B2A',
-  },
-  stopNumText: {
-    fontSize: 15,
+  pageCornerNavText: {
+    fontSize: 11.5,
     fontWeight: '900',
     color: COLORS.woodDark,
   },
+  /* Right Page Game Portal Card */
+  gamePortalWrap: {
+    width: '100%',
+  },
+  gamePortalCard: {
+    width: '100%',
+    borderRadius: 24,
+    borderWidth: 3.5,
+    borderBottomWidth: 8,
+    padding: 10,
+    gap: 8,
+    position: 'relative',
+    shadowColor: '#2B1F14',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 6,
+  },
   samplePill: {
     position: 'absolute',
-    top: -9,
-    right: -6,
+    top: -10,
+    right: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     backgroundColor: '#FFE47A',
     borderWidth: 2.2,
     borderColor: COLORS.woodDark,
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     zIndex: 12,
   },
   samplePillText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '900',
     color: COLORS.woodDark,
   },
-  stopThumbWrap: {
+  gamePortalArtBox: {
     width: '100%',
-    height: 118,
-    borderRadius: 18,
+    height: 222,
+    borderRadius: 16,
     borderWidth: 2.5,
-    borderColor: 'rgba(74, 53, 37, 0.28)',
+    borderColor: 'rgba(74, 53, 37, 0.26)',
     overflow: 'hidden',
-    marginBottom: 7,
     backgroundColor: '#FFF9EC',
     position: 'relative',
   },
@@ -1566,146 +2496,95 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 15,
-    backgroundColor: 'rgba(255, 253, 240, 0.18)',
+    height: 16,
+    backgroundColor: 'rgba(255, 253, 240, 0.2)',
   },
-  fillImg: {
-    width: '100%',
-    height: '100%',
-  },
-  doneTint: {
+  doneStampOverlay: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(255, 250, 224, 0.38)',
+    backgroundColor: 'rgba(255, 250, 224, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stopRolePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+  doneStampBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 248, 212, 0.96)',
     borderRadius: 999,
-    marginBottom: 3,
-    backgroundColor: 'rgba(93, 58, 26, 0.1)',
+    borderWidth: 3,
+    borderColor: '#2E7D3B',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
   },
-  stopRolePillActive: {
-    backgroundColor: '#FFE066',
-    borderWidth: 1.5,
-    borderColor: '#A66C10',
-  },
-  stopRolePillDone: {
-    backgroundColor: '#D6F5DA',
-    borderWidth: 1.5,
-    borderColor: '#3E8C49',
-  },
-  stopRoleTag: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#7A4C1E',
-    letterSpacing: 0.45,
-  },
-  stopRoleTagActive: {
-    color: COLORS.woodDark,
-  },
-  stopRoleTagDone: {
-    color: '#1E5E2A',
-  },
-  stopTitle: {
+  doneStampText: {
     fontSize: 16,
     fontWeight: '900',
-    color: COLORS.ink,
-    textAlign: 'center',
+    color: '#1E5E2A',
   },
-  treasureGoalCol: {
-    width: 96,
+  gamePortalLabelRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 4,
   },
-  treasureHalo: {
-    position: 'absolute',
-    top: -4,
-    width: 92,
-    height: 92,
-    borderRadius: 46,
-    backgroundColor: 'rgba(255, 226, 102, 0.42)',
-  },
-  treasureGoalMedallion: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    backgroundColor: '#FFF3C4',
-    borderWidth: 3.5,
-    borderColor: '#B87314',
-    borderBottomWidth: 7,
-    overflow: 'hidden',
-    marginBottom: 6,
-    shadowColor: '#8A520A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 7,
-  },
-  treasureLabelRibbon: {
-    backgroundColor: 'rgba(255, 247, 214, 0.96)',
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#C98A28',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    alignItems: 'center',
-  },
-  treasureGoalLabel: {
-    fontSize: 12.5,
+  gamePortalTitle: {
+    fontSize: 19,
     fontWeight: '900',
-    color: COLORS.woodDark,
-    lineHeight: 15,
+    color: COLORS.ink,
+    flexShrink: 1,
   },
-  treasureGoalSub: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#8C5B1A',
-    lineHeight: 14,
+  gamePortalRolePill: {
+    backgroundColor: 'rgba(255, 251, 236, 0.88)',
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(122, 77, 35, 0.32)',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
   },
-  launchCtaWrap: {
+  gamePortalRoleText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#7A4C1E',
+  },
+  rightCtaWrap: {
     width: '100%',
-    maxWidth: 468,
-    marginTop: 12,
-    zIndex: 12,
   },
   primaryCta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 11,
+    gap: 10,
     backgroundColor: '#3A9A4E',
     borderRadius: 999,
-    borderWidth: 4,
+    borderWidth: 3.5,
     borderColor: '#1B5226',
-    borderBottomWidth: 9,
+    borderBottomWidth: 8,
     paddingVertical: 11,
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     position: 'relative',
     shadowColor: '#184721',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.32,
-    shadowRadius: 10,
-    elevation: 9,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    elevation: 8,
   },
-  primaryCtaTablet: {
-    paddingVertical: 12,
-    paddingHorizontal: 26,
+  turnForwardCta: {
+    backgroundColor: '#C58442',
+    borderColor: '#563417',
   },
   primaryCtaSheen: {
     position: 'absolute',
     top: 3,
-    left: 22,
-    right: 22,
-    height: 12,
+    left: 20,
+    right: 20,
+    height: 11,
     borderRadius: 999,
-    backgroundColor: 'rgba(235, 255, 224, 0.28)',
+    backgroundColor: 'rgba(235, 255, 224, 0.26)',
   },
   ctaPlayMedallion: {
     width: 34,
@@ -1717,112 +2596,376 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaPlayMedallionTablet: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
   primaryCtaText: {
     fontSize: 17.5,
     fontWeight: '900',
     color: '#FFFDF5',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
     textShadowColor: 'rgba(18, 58, 25, 0.4)',
     textShadowOffset: { width: 0, height: 1.5 },
     textShadowRadius: 1.5,
     flexShrink: 1,
   },
-  primaryCtaTextTablet: {
-    fontSize: 21,
-  },
-  /* Phone Vertical Trail */
-  phoneScroll: {
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 28,
-  },
-  phoneBoard: {
-    backgroundColor: '#FDF6E2',
-    borderRadius: 26,
-    borderWidth: 2.5,
-    borderColor: '#7A4D23',
-    padding: 13,
-    gap: 11,
-    position: 'relative',
+  /* SPINE-HINGED PARCHMENT PAGE-TURN OVERLAY */
+  pageTurnOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 60,
     overflow: 'hidden',
   },
-  phoneWhitRow: {
+  spineTurnShadow: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: '50%',
+    marginLeft: -22,
+    width: 44,
+    backgroundColor: '#5C3A16',
+  },
+  turningLeafRight: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    backgroundColor: '#FFF7E0',
+    borderLeftWidth: 2,
+    borderLeftColor: 'rgba(138, 94, 42, 0.35)',
+    borderRightWidth: 3,
+    borderRightColor: '#CFA86E',
+    justifyContent: 'center',
+    paddingHorizontal: 26,
+  },
+  turningLeafLeft: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    backgroundColor: '#FAF0D4',
+    borderRightWidth: 2,
+    borderRightColor: 'rgba(138, 94, 42, 0.35)',
+    borderLeftWidth: 3,
+    borderLeftColor: '#CFA86E',
+    justifyContent: 'center',
+    paddingHorizontal: 26,
+  },
+  turningLeafLines: {
+    gap: 14,
+    opacity: 0.35,
+  },
+  turningFakeLineWide: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#C9A46B',
+    width: '86%',
+  },
+  turningFakeLineMed: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#C9A46B',
+    width: '68%',
+  },
+  turningFakeLineShort: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#C9A46B',
+    width: '46%',
+  },
+  /* THE END! FINALE SPREAD ELEMENTS */
+  finalePageRibbon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFE47A',
+    borderRadius: 999,
+    borderWidth: 2.5,
+    borderColor: COLORS.woodDark,
+    borderBottomWidth: 4.5,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+  },
+  finalePageRibbonText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+    fontFamily: STORY_SERIF,
+    letterSpacing: 0.6,
+  },
+  finaleWhitCenter: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+  },
+  sunburstWrap: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  finaleRewardsStack: {
+    gap: 9,
+  },
+  bonusStarsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFF3C4',
+    borderRadius: 20,
+    borderWidth: 2.5,
+    borderColor: '#D99114',
+    borderBottomWidth: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  bonusChestMini: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#A96B2C',
+    overflow: 'hidden',
+    backgroundColor: '#FFF9EC',
+  },
+  bonusStarsText: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  bonusStickerCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    zIndex: 5,
-  },
-  phoneSpeechPill: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 245, 206, 0.96)',
+    backgroundColor: '#EBF8E5',
     borderRadius: 20,
     borderWidth: 2.5,
-    borderColor: '#C98A28',
-    borderBottomWidth: 4.5,
+    borderColor: '#5EA85C',
+    borderBottomWidth: 5,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 7,
   },
-  phoneSpeechEyebrow: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    color: '#9C6214',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  phoneSpeechText: {
-    fontSize: 14.5,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-    lineHeight: 19,
-  },
-  phoneStopsStack: {
-    alignItems: 'center',
-    zIndex: 5,
-  },
-  phoneStopCard: {
-    width: '100%',
+  bonusHatCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: 22,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    padding: 8,
-    shadowColor: '#2B1F14',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  phoneStopCardActive: {
-    borderWidth: 3.5,
-    borderBottomWidth: 8,
-    shadowColor: '#C47D0E',
-    shadowOpacity: 0.3,
-  },
-  phoneStopThumb: {
-    width: 68,
-    height: 62,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: 'rgba(74, 53, 37, 0.24)',
-    overflow: 'hidden',
-    backgroundColor: '#FFF9EC',
-    position: 'relative',
+    gap: 10,
+    backgroundColor: '#FFF2DC',
+    borderRadius: 20,
+    borderWidth: 2.5,
+    borderColor: '#D4943A',
+    borderBottomWidth: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   eyebrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginBottom: 2,
+    marginBottom: 1,
+  },
+  stickerEyebrow: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#2B6E36',
+    letterSpacing: 0.4,
+  },
+  hatEyebrow: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#A15B12',
+    letterSpacing: 0.4,
+  },
+  rewardTitle: {
+    fontSize: 14.5,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  wearBtn: {
+    backgroundColor: '#FFE066',
+    borderWidth: 2.5,
+    borderColor: COLORS.woodDark,
+    borderBottomWidth: 4,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  wearBtnOn: {
+    backgroundColor: '#C5F0C8',
+    borderColor: '#256B34',
+  },
+  wearBtnText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  trophyStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  trophyChip: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: '#FFF6DC',
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#D4A863',
+    borderBottomWidth: 4,
+    padding: 5,
+    position: 'relative',
+  },
+  trophyThumbWrap: {
+    width: '100%',
+    height: 44,
+    borderRadius: 9,
+    overflow: 'hidden',
+    marginBottom: 3,
+  },
+  trophyCheckDot: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
+    backgroundColor: '#3E9D4C',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trophyLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.woodDark,
+  },
+  bonusTreatsSection: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 6,
+  },
+  bonusTreatsHeading: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#7A5428',
+  },
+  bonusTreatsRow: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 7,
+  },
+  bonusTreatCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 16,
+    borderWidth: 2.2,
+    borderBottomWidth: 4.5,
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+  },
+  bonusTreatThumb: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: 'rgba(74, 53, 37, 0.25)',
+    overflow: 'hidden',
+    backgroundColor: '#FFF9EC',
+  },
+  bonusTreatTitle: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+    flexShrink: 1,
+  },
+  dailyCountNote: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#8C5B1A',
+    textAlign: 'center',
+  },
+  /* PHONE SINGLE-PAGE PICTURE BOOK */
+  phoneScroll: {
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    paddingBottom: 24,
+  },
+  phoneHardcoverBinding: {
+    width: '100%',
+    backgroundColor: '#245932',
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+    borderTopRightRadius: 26,
+    borderBottomRightRadius: 26,
+    borderWidth: 3.5,
+    borderColor: '#13331B',
+    borderBottomWidth: 9,
+    paddingLeft: 9,
+    paddingRight: 13,
+    paddingVertical: 8,
+    position: 'relative',
+    shadowColor: '#1E1108',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  phoneRightPaperStack: {
+    position: 'absolute',
+    right: 4,
+    top: 13,
+    bottom: 11,
+    width: 10,
+    backgroundColor: '#EFE1C0',
+    borderTopRightRadius: 14,
+    borderBottomRightRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#9C7A46',
+  },
+  phoneParchmentPage: {
+    backgroundColor: '#FFFBF0',
+    borderTopLeftRadius: 8,
+    borderBottomLeftRadius: 8,
+    borderTopRightRadius: 18,
+    borderBottomRightRadius: 18,
+    borderWidth: 2,
+    borderColor: '#8B622D',
+    padding: 13,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  phoneContentStack: {
+    gap: 11,
+    zIndex: 5,
+  },
+  phoneTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  phoneGameStrip: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderBottomWidth: 6,
+    padding: 8,
+  },
+  phoneGameThumb: {
+    width: 66,
+    height: 58,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: 'rgba(74, 53, 37, 0.24)',
+    overflow: 'hidden',
+    backgroundColor: '#FFF9EC',
   },
   phoneStopRole: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '900',
     color: '#855320',
     letterSpacing: 0.4,
@@ -1845,347 +2988,25 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: COLORS.ink,
   },
-  phoneStatusCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.woodPale,
-    borderWidth: 2.5,
-    borderColor: COLORS.woodDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  phoneStatusActive: {
-    backgroundColor: '#FFE26A',
-    borderColor: COLORS.woodDark,
-  },
-  phoneStatusDone: {
-    backgroundColor: '#3E9D4C',
-    borderColor: '#1E5B2A',
-  },
-  phoneStatusNum: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-  },
-  phoneConnector: {
-    height: 18,
-    alignItems: 'center',
-    justifyContent: 'space-evenly',
-  },
-  connectorDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#D4B47B',
-    borderWidth: 1.2,
-    borderColor: '#8B622D',
-  },
-  connectorDotLit: {
-    backgroundColor: '#FFD952',
-    borderColor: '#8A560F',
-  },
-  phoneTreasureRow: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255, 245, 206, 0.96)',
-    borderRadius: 18,
-    borderWidth: 2.5,
-    borderColor: '#C98A28',
-    borderBottomWidth: 4.5,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    width: '100%',
-  },
-  phoneTreasureThumb: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#A96B2C',
-    overflow: 'hidden',
-    backgroundColor: '#FFF9EC',
-  },
-  phoneTreasureText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: COLORS.woodDark,
-  },
-  phoneCtaWrap: {
-    marginTop: 4,
-    width: '100%',
-    zIndex: 5,
-  },
-  /* Grand Adventure Finale */
-  finaleScroll: {
-    paddingHorizontal: 14,
-    paddingTop: 4,
-    paddingBottom: 28,
-    alignItems: 'center',
-  },
-  finaleScrollTablet: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 26,
-  },
-  finaleBoard: {
-    width: '100%',
-    backgroundColor: '#FDF6E2',
-    borderRadius: 28,
-    borderWidth: 2.5,
-    borderColor: '#7A4D23',
-    padding: 16,
-    alignItems: 'center',
-    gap: 13,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  finaleBoardTablet: {
-    paddingHorizontal: 26,
-    paddingVertical: 20,
-    gap: 15,
-  },
-  finaleHeaderBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FFE47A',
-    borderRadius: 999,
-    borderWidth: 3,
-    borderColor: COLORS.woodDark,
-    borderBottomWidth: 6,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    zIndex: 5,
-  },
-  finaleHeaderText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-  },
-  finaleHeroRow: {
-    width: '100%',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 18,
-    zIndex: 5,
-  },
-  finaleWhitWrap: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sunburstWrap: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  finaleRewardsCol: {
-    flex: 1,
-    minWidth: 250,
-    maxWidth: 420,
-    gap: 10,
-    alignItems: 'stretch',
-  },
-  bonusStarsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255, 243, 196, 0.96)',
-    borderRadius: 20,
-    borderWidth: 2.5,
-    borderColor: '#D99114',
-    borderBottomWidth: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  bonusStarsText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-  },
-  bonusStickerCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(235, 248, 229, 0.96)',
-    borderRadius: 20,
-    borderWidth: 2.5,
-    borderColor: '#5EA85C',
-    borderBottomWidth: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  bonusHatCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255, 242, 220, 0.96)',
-    borderRadius: 20,
-    borderWidth: 2.5,
-    borderColor: '#D4943A',
-    borderBottomWidth: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  stickerEyebrow: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    color: '#2B6E36',
-    letterSpacing: 0.4,
-  },
-  hatEyebrow: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    color: '#A15B12',
-    letterSpacing: 0.4,
-  },
-  rewardTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-  },
-  wearBtn: {
-    backgroundColor: '#FFE066',
-    borderWidth: 2.5,
-    borderColor: COLORS.woodDark,
-    borderBottomWidth: 4,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  wearBtnOn: {
-    backgroundColor: '#C5F0C8',
-    borderColor: '#256B34',
-  },
-  wearBtnText: {
-    fontSize: 12.5,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-  },
-  trophyStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  trophyChip: {
-    flex: 1,
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 247, 224, 0.96)',
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#D4A863',
-    borderBottomWidth: 4,
-    padding: 6,
-    position: 'relative',
-  },
-  trophyThumbWrap: {
-    width: '100%',
-    height: 46,
-    borderRadius: 10,
-    overflow: 'hidden',
-    marginBottom: 4,
-  },
-  trophyCheckDot: {
-    position: 'absolute',
-    top: 3,
-    right: 3,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#3E9D4C',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  trophyLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: COLORS.woodDark,
-  },
-  finaleCtaWrap: {
-    width: '100%',
-    maxWidth: 430,
-    zIndex: 5,
-  },
-  bonusTreatsSection: {
-    width: '100%',
-    alignItems: 'center',
-    gap: 8,
-    zIndex: 5,
-  },
-  bonusTreatsHeadingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255, 248, 224, 0.9)',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-  bonusTreatsHeading: {
-    fontSize: 12.5,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-  },
-  bonusTreatsRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  bonusTreatCol: {
-    flex: 1,
-    maxWidth: 220,
-  },
-  bonusTreatCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderRadius: 18,
-    borderWidth: 2.5,
-    borderBottomWidth: 5,
-    paddingVertical: 6,
-    paddingHorizontal: 7,
-  },
-  bonusTreatThumb: {
+  phoneArrowCircle: {
     width: 34,
     height: 34,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: 'rgba(74, 53, 37, 0.25)',
-    overflow: 'hidden',
-    backgroundColor: '#FFF9EC',
-  },
-  bonusTreatTitle: {
-    fontSize: 12.5,
-    fontWeight: '900',
-    color: COLORS.woodDark,
-    flexShrink: 1,
-  },
-  dailyCountChip: {
-    flexDirection: 'row',
+    borderRadius: 17,
+    backgroundColor: '#FFE26A',
+    borderWidth: 2.5,
+    borderColor: COLORS.woodDark,
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255, 245, 206, 0.94)',
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: '#D9A84E',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    zIndex: 5,
+    justifyContent: 'center',
   },
-  dailyCountNote: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#7A4B14',
+  phoneTurningSheet: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#FFF6DE',
+    borderRightWidth: 3,
+    borderRightColor: '#C49A55',
+    zIndex: 50,
   },
 });

@@ -60,13 +60,230 @@ export const ADVENTURE_BONUS_TREATS: AdventureBonusTreat[] = [
 ];
 
 const ADVENTURE_TITLES = [
-  'Sunny Jungle Trail',
-  'Rainbow River Walk',
-  'Starlight Zoo Quest',
-  'Happy Savanna Stroll',
-  'Giggle Canopy Path',
-  'Cozy Meadow Walk',
+  'Whit’s Sunny Day',
+  'Whit’s Big Zoo Walk',
+  'Whit’s Starlight Story',
+  'Whit’s Rainbow Morning',
+  'Whit’s Happy Picnic',
+  'Whit’s Jungle Surprise',
 ];
+
+export type StoryBackdropKey =
+  | 'bgClearing'
+  | 'bgAquarium'
+  | 'bgSavanna'
+  | 'bgSanctuary'
+  | 'bgArctic'
+  | 'bgFarm'
+  | 'bgAdventureMap';
+
+export interface StoryPageBeat {
+  chapterTag: string;
+  backdropKey: StoryBackdropKey;
+  friendAnimal:
+    | 'monkey'
+    | 'toucan'
+    | 'frog'
+    | 'lion'
+    | 'elephant'
+    | 'giraffe'
+    | 'panda'
+    | 'zebra'
+    | 'hippo'
+    | 'whale'
+    | 'turtle'
+    | 'penguin'
+    | 'seal'
+    | 'cow'
+    | 'duck';
+  friendName: string;
+  storyLine: string;
+  promptLine: string;
+  doneLine: string;
+}
+
+interface RawGameStorySpec {
+  backdropKey: StoryBackdropKey;
+  friendAnimal: StoryPageBeat['friendAnimal'];
+  friendName: string;
+  action: string;
+  promptLine: string;
+  doneLine: string;
+}
+
+const GAME_STORY_SPECS: Partial<Record<GameId, RawGameStorySpec>> = {
+  'shape-sorter': {
+    backdropKey: 'bgClearing',
+    friendAnimal: 'monkey',
+    friendName: 'Monkey',
+    action: 'Whit met Monkey beside the wooden zoo puzzles.',
+    promptLine: 'Can you help place each animal home?',
+    doneLine: 'Whit and Monkey snapped every wooden piece right into place!',
+  },
+  'jungle-jigsaw': {
+    backdropKey: 'bgSavanna',
+    friendAnimal: 'giraffe',
+    friendName: 'Giraffe',
+    action: 'Whit found Giraffe giggling over a mixed-up picture.',
+    promptLine: 'Let’s piece the jungle puzzle together!',
+    doneLine: 'Hooray! Giraffe’s picture puzzle looks brand new!',
+  },
+  'baby-match': {
+    backdropKey: 'bgSavanna',
+    friendAnimal: 'elephant',
+    friendName: 'Elephant',
+    action: 'Whit saw little baby animals looking for their mamas.',
+    promptLine: 'Can you reunite each baby with Mama?',
+    doneLine: 'Every baby animal gave Mama a big happy hug!',
+  },
+  'size-sorter': {
+    backdropKey: 'bgFarm',
+    friendAnimal: 'cow',
+    friendName: 'Cow',
+    action: 'Whit met Cow lining up big, medium, and tiny friends.',
+    promptLine: 'Let’s sort the friends from small to tall!',
+    doneLine: 'Cow cheered as every zoo friend stood in line!',
+  },
+  'animal-peekaboo': {
+    backdropKey: 'bgClearing',
+    friendAnimal: 'zebra',
+    friendName: 'Zebra',
+    action: 'Whit heard giggles hiding behind the leafy green bushes!',
+    promptLine: 'Peek inside the bushes to find matching pairs!',
+    doneLine: 'Peek-a-boo! Whit found every hiding friend!',
+  },
+  'color-match': {
+    backdropKey: 'bgClearing',
+    friendAnimal: 'toucan',
+    friendName: 'Toucan',
+    action: 'Whit spotted Toucan floating bright rainbow balloons!',
+    promptLine: 'Can you tap the matching rainbow colors?',
+    doneLine: 'Toucan and Whit filled the sky with bright colors!',
+  },
+  'color-line-match': {
+    backdropKey: 'bgClearing',
+    friendAnimal: 'frog',
+    friendName: 'Frog',
+    action: 'Whit found colorful crayons waiting on a sunlit table.',
+    promptLine: 'Draw a path from each crayon to its match!',
+    doneLine: 'Every single color found its happy matching friend!',
+  },
+  'number-count': {
+    backdropKey: 'bgFarm',
+    friendAnimal: 'duck',
+    friendName: 'Duck',
+    action: 'Whit heard little yellow ducks quacking by the pond!',
+    promptLine: 'Let’s count the zoo friends together: 1, 2, 3!',
+    doneLine: 'Whit counted every single duck without missing one!',
+  },
+  'number-line-match': {
+    backdropKey: 'bgFarm',
+    friendAnimal: 'duck',
+    friendName: 'Duck',
+    action: 'Whit discovered shiny number blocks in the meadow.',
+    promptLine: 'Connect each number to the matching group!',
+    doneLine: 'All the shiny numbers lined up in perfect order!',
+  },
+  'letter-safari': {
+    backdropKey: 'bgSavanna',
+    friendAnimal: 'lion',
+    friendName: 'Lion',
+    action: 'Whit waved to Lion guarding the wooden ABC blocks!',
+    promptLine: 'Can you find each friendly letter on safari?',
+    doneLine: 'Roar! Lion cheered for every letter you found!',
+  },
+  'letter-line-match': {
+    backdropKey: 'bgSavanna',
+    friendAnimal: 'lion',
+    friendName: 'Lion',
+    action: 'Whit found alphabet letters playing hide-and-seek.',
+    promptLine: 'Match each letter with its animal friend!',
+    doneLine: 'Lion smiled wide as every letter found its match!',
+  },
+  'trace-trail': {
+    backdropKey: 'bgSanctuary',
+    friendAnimal: 'panda',
+    friendName: 'Panda',
+    action: 'Whit met Panda tracing glowing golden stars in the sand.',
+    promptLine: 'Follow the glowing star with your finger!',
+    doneLine: 'Sparkles flew everywhere from your golden trail!',
+  },
+  'bubble-pop': {
+    backdropKey: 'bgAquarium',
+    friendAnimal: 'whale',
+    friendName: 'Whale',
+    action: 'Whit peeked into the sparkling blue reef with Whale!',
+    promptLine: 'Pop the shiny bubbles floating up to the sun!',
+    doneLine: 'Pop, pop, splash! Whale did a happy flip!',
+  },
+  'jungle-music': {
+    backdropKey: 'bgClearing',
+    friendAnimal: 'monkey',
+    friendName: 'Monkey',
+    action: 'Whit heard sweet xylophone notes ringing through the trees.',
+    promptLine: 'Tap the colorful keys to play a happy song!',
+    doneLine: 'The whole jungle danced to your cheerful tune!',
+  },
+  'jungle-picnic': {
+    backdropKey: 'bgSanctuary',
+    friendAnimal: 'hippo',
+    friendName: 'Hippo',
+    action: 'Whit spread out a red gingham picnic blanket with Hippo!',
+    promptLine: 'Pass yummy treats to all the hungry zoo friends!',
+    doneLine: 'Yum! Everyone had the happiest picnic in the zoo!',
+  },
+  'ball-pass': {
+    backdropKey: 'bgSavanna',
+    friendAnimal: 'lion',
+    friendName: 'Lion',
+    action: 'Whit bounced a bright soccer ball across the sunny grass!',
+    promptLine: 'Roll the ball to Lion and kick a big goal!',
+    doneLine: 'Goal!! Whit and Lion jumped for joy!',
+  },
+  'arctic-catch': {
+    backdropKey: 'bgArctic',
+    friendAnimal: 'penguin',
+    friendName: 'Penguin',
+    action: 'Whit slid across the sparkly snow to visit Penguin!',
+    promptLine: 'Help Penguin catch the glistening snowflakes!',
+    doneLine: 'Brrr-illiant! Penguin caught a frosty mountain of treats!',
+  },
+};
+
+const PAGE_OPENERS = [
+  'One sunny morning,',
+  'Next along the path,',
+  'At last, near the golden tree,',
+];
+
+const CHAPTER_TAGS = [
+  'PAGE 1 OF 3 • MORNING',
+  'PAGE 2 OF 3 • ADVENTURE',
+  'PAGE 3 OF 3 • BIG SURPRISE',
+];
+
+/** Returns a short, warm picture-book story beat for any adventure game & page index */
+export function getStoryPageBeat(gameId: GameId, pageIndex: number): StoryPageBeat {
+  const safeIdx = Math.max(0, Math.min(2, pageIndex));
+  const spec = GAME_STORY_SPECS[gameId] ?? {
+    backdropKey: 'bgAdventureMap' as StoryBackdropKey,
+    friendAnimal: 'monkey' as const,
+    friendName: 'Monkey',
+    action: 'Whit waved to a friendly zoo pal along the trail.',
+    promptLine: 'Let’s jump in and play together!',
+    doneLine: 'Whit cheered with a big happy smile!',
+  };
+
+  return {
+    chapterTag: CHAPTER_TAGS[safeIdx],
+    backdropKey: spec.backdropKey,
+    friendAnimal: spec.friendAnimal,
+    friendName: spec.friendName,
+    storyLine: `${PAGE_OPENERS[safeIdx]} ${spec.action}`,
+    promptLine: spec.promptLine,
+    doneLine: spec.doneLine,
+  };
+}
 
 // All 24 sticker-eligible zoo animals for the Grand Finale bonus friend reward
 export const ALL_ADVENTURE_STICKER_ANIMALS = [

@@ -149,7 +149,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             <View style={[styles.adventurePill, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
               <StoryIcon name="star" size={isTablet ? 14 : 12} />
               <Text style={[styles.adventurePillText, isTablet && { fontSize: 12.5 }]}>
-                Stop {activeAdventure.currentIndex + 1}/{activeAdventure.stops.length}
+                Page {activeAdventure.currentIndex + 1}/{activeAdventure.stops.length}
               </Text>
             </View>
           )}

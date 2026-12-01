@@ -454,8 +454,8 @@ export const HomeScreen: React.FC = () => {
         onPress={startOrResumeAdventure}
         accessibilityLabel={
           hasPausedAdventure && activeAdventure
-            ? `Continue Whit's Guided Adventure, stop ${activeAdventure.currentIndex + 1} of 3`
-            : 'Play with Whit: Guided 3-Stop Zoo Adventure'
+            ? `Continue Whit's Storybook, page ${activeAdventure.currentIndex + 1} of 3`
+            : 'Play with Whit: 3-Page Interactive Picture Storybook'
         }
         style={[
           styles.adventureBtnWrap,
@@ -472,7 +472,7 @@ export const HomeScreen: React.FC = () => {
           {/* Warm sunlit top glaze highlight */}
           <View style={styles.adventurePlaqueSheen} pointerEvents="none" />
 
-          {/* Framed watercolor adventure signpost & compass window */}
+          {/* Framed watercolor magical open storybook window */}
           <View
             style={[
               styles.heroArtFrame,
@@ -498,7 +498,7 @@ export const HomeScreen: React.FC = () => {
               ]}
               numberOfLines={1}
             >
-              {hasPausedAdventure ? 'Continue Trail!' : 'Play with Whit!'}
+              {hasPausedAdventure ? 'Continue Story!' : 'Play with Whit!'}
             </Text>
             <Text
               style={[
@@ -508,10 +508,10 @@ export const HomeScreen: React.FC = () => {
               numberOfLines={1}
             >
               {hasPausedAdventure && activeAdventure
-                ? `Stop ${activeAdventure.currentIndex + 1} of ${activeAdventure.stops.length}`
+                ? `Page ${activeAdventure.currentIndex + 1} of ${activeAdventure.stops.length}`
                 : adventuresCompletedToday > 0
-                ? `${adventuresCompletedToday} Trail Done Today`
-                : '3-Stop Zoo Trail'}
+                ? `${adventuresCompletedToday} Story Read Today`
+                : '3-Page Picture Story'}
             </Text>
           </View>
 

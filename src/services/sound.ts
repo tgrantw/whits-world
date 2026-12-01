@@ -348,6 +348,19 @@ class SoundEngine {
     this.playTone(360, 0, 0.08, 0.12, 'triangle', 520);
   }
 
+  /** Cozy picture-book paper page turn swoosh with a gentle storybook chime */
+  public playPageTurn(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Soft two-stage paper rustle sweep across the crease
+    this.playFilteredNoise(ctx, now, 0.14, 0.14, 'bandpass', 1200, 1.4);
+    this.playFilteredNoise(ctx, now + 0.075, 0.16, 0.11, 'bandpass', 2350, 1.8);
+    // Warm gentle harp sparkle as the new illustrated page settles
+    this.playTone(587.33, 0.11, 0.24, 0.075, 'sine'); // D5
+    this.playTone(880.0, 0.17, 0.28, 0.06, 'sine'); // A5
+  }
+
   /** Cheerful rising 2-note chime when a piece snaps into place */
   public playSnap(): void {
     this.playTone(523.25, 0, 0.14, 0.16, 'triangle'); // C5
