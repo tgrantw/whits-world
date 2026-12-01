@@ -1395,13 +1395,13 @@ export const WhitAdventureTrail: React.FC = () => {
                             <Text style={styles.gamePortalTitle} numberOfLines={1}>
                               {activePageMeta.title}
                             </Text>
-                            <View style={styles.gamePortalRolePill}>
-                              <Text style={styles.gamePortalRoleText}>
-                                {isDisplayedPageDone
-                                  ? 'COMPLETE!'
-                                  : activePageStop.roleLabel}
-                              </Text>
-                            </View>
+                            {isDisplayedPageDone && (
+                              <View style={styles.gamePortalRolePill}>
+                                <Text style={styles.gamePortalRoleText}>
+                                  COMPLETE!
+                                </Text>
+                              </View>
+                            )}
                           </View>
                         </View>
                       </TactileButton>
@@ -1676,7 +1676,7 @@ export const WhitAdventureTrail: React.FC = () => {
                       activePageBeat.backdropKey,
                       activePageBeat.friendAnimal,
                       activePageBeat.friendName,
-                      158,
+                      188,
                       true
                     )}
 
@@ -1688,55 +1688,14 @@ export const WhitAdventureTrail: React.FC = () => {
                       true
                     )}
 
-                    {/* Compact Illustrated Game Portal Strip */}
-                    <TactileButton
-                      onPress={
-                        isDisplayedPageCurrent
-                          ? launchCurrentAdventureStop
-                          : () => handleTurnToPage(currentTargetPage)
-                      }
-                      style={{ width: '100%' }}
-                    >
-                      <View
-                        style={[
-                          styles.phoneGameStrip,
-                          {
-                            backgroundColor: activePageMeta.plaqueBg,
-                            borderColor: isDisplayedPageDone
-                              ? '#2E7D3B'
-                              : activePageMeta.plaqueBorder,
-                          },
-                        ]}
-                      >
-                        <View style={styles.phoneGameThumb}>
-                          <Image
-                            source={STORYBOOK_GAME_ICONS[activePageStop.gameId]}
-                            style={styles.fillImg}
-                            resizeMode="cover"
-                          />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={styles.eyebrowRow}>
-                            <Text style={styles.phoneStopRole} numberOfLines={1}>
-                              {isDisplayedPageDone
-                                ? 'PAGE COMPLETE!'
-                                : activePageStop.roleLabel.toUpperCase()}
-                            </Text>
-                            {activePageStop.isFreeSample && !isDisplayedPageDone && (
-                              <View style={styles.phoneSampleTag}>
-                                <Text style={styles.phoneSampleTagText}>Free Try</Text>
-                              </View>
-                            )}
-                          </View>
-                          <Text style={styles.phoneStopTitle} numberOfLines={1}>
-                            {activePageMeta.title}
-                          </Text>
-                        </View>
-                        <View style={styles.phoneArrowCircle}>
-                          <PlayNextIcon size={16} color={COLORS.woodDark} />
+                    {activePageStop.isFreeSample && !isDisplayedPageDone && (
+                      <View style={styles.phoneSampleTagRow}>
+                        <View style={styles.phoneSampleTag}>
+                          <StoryIcon name="gift" size={12} />
+                          <Text style={styles.phoneSampleTagText}>Daily Free Try</Text>
                         </View>
                       </View>
-                    </TactileButton>
+                    )}
 
                     <Animated.View style={{ width: '100%', transform: [{ scale: ctaPulse }] }}>
                       <TactileButton
@@ -3084,58 +3043,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
-  phoneGameStrip: {
-    width: '100%',
-    flexDirection: 'row',
+  phoneSampleTagRow: {
     alignItems: 'center',
-    gap: 10,
-    borderRadius: 20,
-    borderWidth: 3,
-    borderBottomWidth: 6,
-    padding: 8,
-  },
-  phoneGameThumb: {
-    width: 66,
-    height: 58,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: 'rgba(74, 53, 37, 0.24)',
-    overflow: 'hidden',
-    backgroundColor: '#FFF9EC',
-  },
-  phoneStopRole: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#855320',
-    letterSpacing: 0.4,
   },
   phoneSampleTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: '#FFE47A',
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: COLORS.woodDark,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   phoneSampleTagText: {
-    fontSize: 9.5,
+    fontSize: 11,
     fontWeight: '900',
     color: COLORS.woodDark,
-  },
-  phoneStopTitle: {
-    fontSize: 16.5,
-    fontWeight: '900',
-    color: COLORS.ink,
-  },
-  phoneArrowCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#FFE26A',
-    borderWidth: 2.5,
-    borderColor: COLORS.woodDark,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   phoneTurningSheet: {
     position: 'absolute',
