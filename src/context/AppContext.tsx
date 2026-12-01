@@ -204,15 +204,26 @@ function readDefaultDifficulty(): Difficulty {
 }
 
 function readGameDifficulties(): Partial<Record<GameId, Difficulty>> {
-  return readJsonStorage<Partial<Record<GameId, Difficulty>>>(GAME_DIFFS_KEY, {});
+  const saved = readJsonStorage<unknown>(GAME_DIFFS_KEY, {});
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    return saved as Partial<Record<GameId, Difficulty>>;
+  }
+  return {};
 }
 
 function readParentStats(): ParentStats {
-  const saved = readJsonStorage<Partial<ParentStats>>(PARENT_STATS_KEY, {});
+  const raw = readJsonStorage<unknown>(PARENT_STATS_KEY, {});
+  const saved =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Partial<ParentStats>)
+      : {};
   return {
     totalLaunches: typeof saved.totalLaunches === 'number' ? saved.totalLaunches : 0,
     roundsWon: typeof saved.roundsWon === 'number' ? saved.roundsWon : readStoredStars(),
-    byGame: saved.byGame && typeof saved.byGame === 'object' ? saved.byGame : {},
+    byGame:
+      saved.byGame && typeof saved.byGame === 'object' && !Array.isArray(saved.byGame)
+        ? saved.byGame
+        : {},
   };
 }
 
@@ -221,7 +232,9 @@ const AppContext = createContext<AppContextValue | null>(null);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(
+    () => purchaseService.getInitialUnlocked?.() ?? false
+  );
   const [isMuted, setIsMuted] = useState(soundEngine.isMuted());
   const [starsEarned, setStarsEarned] = useState(readStoredStars);
   const [whitAccessory, setWhitAccessoryState] =

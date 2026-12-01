@@ -23,6 +23,7 @@ export interface PurchaseResult {
 }
 
 export interface PurchaseProvider {
+  getInitialUnlocked?(): boolean;
   getEntitlements(): Promise<EntitlementState>;
   purchaseUnlockAll(): Promise<PurchaseResult>;
   restorePurchases(): Promise<PurchaseResult>;
@@ -54,6 +55,10 @@ function writeLocalUnlock(unlocked: boolean): void {
 
 class LocalPreviewPurchaseProvider implements PurchaseProvider {
   private unlocked: boolean = readLocalUnlock();
+
+  getInitialUnlocked(): boolean {
+    return this.unlocked;
+  }
 
   async getEntitlements(): Promise<EntitlementState> {
     return {

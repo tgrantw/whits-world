@@ -78,6 +78,9 @@ export const WhitLoadingScreen: React.FC<WhitLoadingScreenProps> = ({
   const leafFloat = useRef(new Animated.Value(0)).current;
 
   const finishedRef = useRef(false);
+  const completedRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
   const mountedAtRef = useRef(Date.now());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -100,19 +103,28 @@ export const WhitLoadingScreen: React.FC<WhitLoadingScreenProps> = ({
     timersRef.current = [];
   }, []);
 
+  const finishNow = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    clearAllTimers();
+    onCompleteRef.current();
+  }, [clearAllTimers]);
+
   const triggerExit = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     clearAllTimers();
+    const hardStop = setTimeout(finishNow, 500);
+    timersRef.current.push(hardStop);
     Animated.timing(overlayOpacity, {
       toValue: 0,
       duration: 320,
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start(() => {
-      onComplete();
+      finishNow();
     });
-  }, [clearAllTimers, onComplete, overlayOpacity]);
+  }, [clearAllTimers, finishNow, overlayOpacity]);
 
   const triggerArrivalFinale = useCallback(() => {
     if (finishedRef.current) return;
@@ -193,6 +205,13 @@ export const WhitLoadingScreen: React.FC<WhitLoadingScreenProps> = ({
       }
     });
 
+    // Absolute failsafe so launch screen can never stall on tablet backgrounding/rotation
+    const failsafe = setTimeout(() => {
+      puffLoop.stop();
+      triggerExit();
+    }, 3200);
+    timersRef.current.push(failsafe);
+
     return () => {
       clearAllTimers();
       leafLoop.stop();
@@ -205,6 +224,7 @@ export const WhitLoadingScreen: React.FC<WhitLoadingScreenProps> = ({
     progressAnim,
     puffAnim,
     triggerArrivalFinale,
+    triggerExit,
   ]);
 
   // Allow impatient kids or grown-ups to tap anywhere after 450ms to jump straight into Home!
