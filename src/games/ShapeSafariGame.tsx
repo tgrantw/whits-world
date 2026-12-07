@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Image,
   Platform,
   Pressable,
@@ -9,10 +10,19 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Polygon, Rect } from 'react-native-svg';
 import { STORYBOOK_ASSETS } from '../assets/assetMap';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import { GameHeader } from '../components/GameHeader';
+import { StarIcon } from '../components/JungleArt';
+import {
+  BLOCK_PALETTES,
+  GeometricShapeId,
+  GeometricShapeSvg,
+  RealWorldShapeSvg,
+  SHAPE_POOL,
+  ShapeDef,
+  ShapePalette,
+} from '../components/ShapeSafariArt';
 import { SnapBurst } from '../components/SnapBurst';
 import { StoryIcon } from '../components/StorybookIcons';
 import { TactileButton } from '../components/TactileButton';
@@ -23,216 +33,61 @@ import { soundEngine } from '../services/sound';
 import { COLORS, Difficulty } from '../theme';
 import { makeInstantTapProps } from '../utils/webTouch';
 
-const INK = '#4A3525';
 const ROUNDS_TO_WIN = 6;
+const MASTERY_STORAGE_KEY = 'whits_world_shape_mastery_v1';
+const COUNT_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+const COUNT_NOTES = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25];
 
-type ShapeMode = 'play' | 'board';
+type ShapeMode = 'play' | 'hunt' | 'board';
 
-export type GeometricShapeId =
-  | 'circle'
-  | 'square'
-  | 'triangle'
-  | 'rectangle'
-  | 'star'
-  | 'heart'
-  | 'oval'
-  | 'diamond'
-  | 'crescent'
-  | 'pentagon'
-  | 'hexagon'
-  | 'octagon';
-
-interface ShapePalette {
-  fill: string;
-  lightBg: string;
-  border: string;
+interface ShapeMasteryStore {
+  /** Number of clean first-try correct matches per shape (>= 2 earns Gold Mastery Star) */
+  hits: Partial<Record<GeometricShapeId, number>>;
+  /** Shapes recently missed — gently resurfaced in upcoming rounds for confidence wins */
+  practiceQueue: GeometricShapeId[];
 }
 
-const BLOCK_PALETTES: ShapePalette[] = [
-  { fill: '#E8534A', lightBg: '#FFE3E0', border: '#A82E26' }, // Berry Red
-  { fill: '#2B8BE6', lightBg: '#D8EEFF', border: '#175EA3' }, // Sky Blue
-  { fill: '#F6C730', lightBg: '#FFF6CC', border: '#B3850C' }, // Sun Gold
-  { fill: '#35A853', lightBg: '#D9F6DE', border: '#1E7033' }, // Jungle Green
-  { fill: '#F07F2E', lightBg: '#FFE8D4', border: '#AE4F12' }, // Papaya Orange
-  { fill: '#8E5CD6', lightBg: '#EDE0FF', border: '#5A3296' }, // Grape Purple
-  { fill: '#EC5E9B', lightBg: '#FFE0EE', border: '#AD3168' }, // Hibiscus Pink
-  { fill: '#28A6A8', lightBg: '#D6F5F5', border: '#176E70' }, // Lagoon Teal
-];
-
-interface ShapeDef {
-  id: GeometricShapeId;
-  name: string;
-  clue: string;
-  tier: Difficulty;
-  defaultPaletteIdx: number;
-  noteFreq: number;
-  stickerAnimal: string;
-  /** Optional vertex coordinates (in 0..100 viewBox) to highlight countable corners on the Shape Board */
-  corners?: readonly [number, number][];
+function readShapeMastery(): ShapeMasteryStore {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(MASTERY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ShapeMasteryStore>;
+        return {
+          hits:
+            parsed.hits && typeof parsed.hits === 'object' ? parsed.hits : {},
+          practiceQueue: Array.isArray(parsed.practiceQueue)
+            ? (parsed.practiceQueue.filter(
+                (x) => typeof x === 'string'
+              ) as GeometricShapeId[])
+            : [],
+        };
+      }
+    } catch {
+      // Ignore private browsing storage errors
+    }
+  }
+  return { hits: {}, practiceQueue: [] };
 }
 
-const SHAPE_POOL: ShapeDef[] = [
-  {
-    id: 'circle',
-    name: 'Circle',
-    clue: 'Round like a ball!',
-    tier: 1,
-    defaultPaletteIdx: 0,
-    noteFreq: 261.63,
-    stickerAnimal: 'lion',
-  },
-  {
-    id: 'square',
-    name: 'Square',
-    clue: '4 equal sides!',
-    tier: 1,
-    defaultPaletteIdx: 3,
-    noteFreq: 293.66,
-    stickerAnimal: 'panda',
-    corners: [
-      [19, 19],
-      [81, 19],
-      [81, 81],
-      [19, 81],
-    ],
-  },
-  {
-    id: 'triangle',
-    name: 'Triangle',
-    clue: '3 pointy sides!',
-    tier: 1,
-    defaultPaletteIdx: 1,
-    noteFreq: 329.63,
-    stickerAnimal: 'giraffe',
-    corners: [
-      [50, 14],
-      [86, 82],
-      [14, 82],
-    ],
-  },
-  {
-    id: 'rectangle',
-    name: 'Rectangle',
-    clue: '2 long, 2 short!',
-    tier: 1,
-    defaultPaletteIdx: 4,
-    noteFreq: 349.23,
-    stickerAnimal: 'elephant',
-    corners: [
-      [10, 26],
-      [90, 26],
-      [90, 74],
-      [10, 74],
-    ],
-  },
-  {
-    id: 'star',
-    name: 'Star',
-    clue: '5 shiny points!',
-    tier: 1,
-    defaultPaletteIdx: 2,
-    noteFreq: 392.0,
-    stickerAnimal: 'monkey',
-  },
-  {
-    id: 'heart',
-    name: 'Heart',
-    clue: 'Full of love!',
-    tier: 1,
-    defaultPaletteIdx: 6,
-    noteFreq: 440.0,
-    stickerAnimal: 'pig',
-  },
-  {
-    id: 'oval',
-    name: 'Oval',
-    clue: 'Stretched like an egg!',
-    tier: 2,
-    defaultPaletteIdx: 7,
-    noteFreq: 493.88,
-    stickerAnimal: 'penguin',
-  },
-  {
-    id: 'diamond',
-    name: 'Diamond',
-    clue: 'Flies like a kite!',
-    tier: 2,
-    defaultPaletteIdx: 5,
-    noteFreq: 523.25,
-    stickerAnimal: 'toucan',
-    corners: [
-      [50, 10],
-      [80, 50],
-      [50, 90],
-      [20, 50],
-    ],
-  },
-  {
-    id: 'crescent',
-    name: 'Crescent',
-    clue: 'Shaped like the moon!',
-    tier: 2,
-    defaultPaletteIdx: 2,
-    noteFreq: 587.33,
-    stickerAnimal: 'whale',
-  },
-  {
-    id: 'pentagon',
-    name: 'Pentagon',
-    clue: '5 sides like a house!',
-    tier: 3,
-    defaultPaletteIdx: 3,
-    noteFreq: 659.25,
-    stickerAnimal: 'hippo',
-    corners: [
-      [50, 12],
-      [86, 39],
-      [72, 83],
-      [28, 83],
-      [14, 39],
-    ],
-  },
-  {
-    id: 'hexagon',
-    name: 'Hexagon',
-    clue: '6 sides like honeycomb!',
-    tier: 3,
-    defaultPaletteIdx: 4,
-    noteFreq: 698.46,
-    stickerAnimal: 'frog',
-    corners: [
-      [50, 11],
-      [84, 30.5],
-      [84, 69.5],
-      [50, 89],
-      [16, 69.5],
-      [16, 30.5],
-    ],
-  },
-  {
-    id: 'octagon',
-    name: 'Octagon',
-    clue: '8 sides like a stop sign!',
-    tier: 3,
-    defaultPaletteIdx: 0,
-    noteFreq: 783.99,
-    stickerAnimal: 'turtle',
-    corners: [
-      [34, 12],
-      [66, 12],
-      [88, 34],
-      [88, 66],
-      [66, 88],
-      [34, 88],
-      [12, 66],
-      [12, 34],
-    ],
-  },
-];
+function writeShapeMastery(data: ShapeMasteryStore): void {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MASTERY_STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore private browsing storage errors
+    }
+  }
+}
+
+function isShapeMastered(mastery: ShapeMasteryStore, id: GeometricShapeId): boolean {
+  return (mastery.hits[id] ?? 0) >= 2;
+}
 
 interface ShapeChoice {
   shape: ShapeDef;
   palette: ShapePalette;
+  rotateDeg: number;
 }
 
 interface ShapeRound {
@@ -253,12 +108,50 @@ function shuffleArr<T>(arr: T[]): T[] {
   return copy;
 }
 
-function buildShapeRound(difficulty: Difficulty, prevTargetId?: GeometricShapeId): ShapeRound {
+/** Realistic orientation variety on Hard mode so kids recognize vertical Rectangles & tilted Triangles */
+function getHardRotation(shapeId: GeometricShapeId): number {
+  if (shapeId === 'rectangle' || shapeId === 'oval') {
+    return Math.random() < 0.48 ? 90 : 0;
+  }
+  if (shapeId === 'triangle') {
+    const tilts = [0, -14, 14];
+    return tilts[Math.floor(Math.random() * tilts.length)];
+  }
+  return 0;
+}
+
+/**
+ * Smart adaptive round builder:
+ * Gently resurfaces recently missed shapes and favors unmastered shapes 3:1
+ * without ever repeating the exact same target back-to-back.
+ */
+function buildShapeRound(
+  difficulty: Difficulty,
+  mastery: ShapeMasteryStore,
+  prevTargetId?: GeometricShapeId,
+  roundMode: 'play' | 'hunt' = 'play'
+): ShapeRound {
   const pool = getPoolForDifficulty(difficulty);
   const choiceCount = difficulty === 1 ? 2 : difficulty === 2 ? 3 : 4;
   const candidates = pool.filter((s) => s.id !== prevTargetId);
-  const target =
-    candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+
+  // 1) Check if a recently missed shape is ready for a friendly comeback!
+  const duePractice = mastery.practiceQueue
+    .map((id) => candidates.find((s) => s.id === id))
+    .find(Boolean);
+
+  let target: ShapeDef;
+  if (duePractice && Math.random() < 0.65) {
+    target = duePractice;
+  } else {
+    const unmastered = candidates.filter((s) => !isShapeMastered(mastery, s.id));
+    const pickPool =
+      unmastered.length > 0 && Math.random() < 0.75 ? unmastered : candidates;
+    target =
+      pickPool[Math.floor(Math.random() * pickPool.length)] ||
+      candidates[0] ||
+      pool[0];
+  }
 
   const distractors = shuffleArr(pool.filter((s) => s.id !== target.id)).slice(
     0,
@@ -266,7 +159,7 @@ function buildShapeRound(difficulty: Difficulty, prevTargetId?: GeometricShapeId
   );
   const pickedShapes = shuffleArr([target, ...distractors]);
 
-  // On Medium & Hard, rotate vibrant colors across shapes so kids learn true geometry (not color cues!)
+  // On Medium & Hard, rotate vibrant colors across geometric blocks so kids learn true shape geometry
   const palettes =
     difficulty === 1
       ? pickedShapes.map((s) => BLOCK_PALETTES[s.defaultPaletteIdx])
@@ -277,267 +170,16 @@ function buildShapeRound(difficulty: Difficulty, prevTargetId?: GeometricShapeId
     choices: pickedShapes.map((shape, i) => ({
       shape,
       palette: palettes[i],
+      rotateDeg:
+        roundMode === 'play' && difficulty === 3 ? getHardRotation(shape.id) : 0,
     })),
   };
 }
 
-/**
- * Crisp zero-gradient painted wooden geometric shape SVG (100% iPad Safari / RNW safe).
- * Supports full smiling toy block style, silhouette outline prompt cue, and optional corner dots.
- */
-const GeometricShapeSvg: React.FC<{
-  shapeId: GeometricShapeId;
-  size: number;
-  fill: string;
-  outlineOnly?: boolean;
-  dashed?: boolean;
-  showFace?: boolean;
-  corners?: readonly [number, number][];
-}> = React.memo(
-  ({
-    shapeId,
-    size,
-    fill,
-    outlineOnly = false,
-    dashed = false,
-    showFace = true,
-    corners,
-  }) => {
-    const actualFill = outlineOnly ? 'rgba(255, 250, 236, 0.7)' : fill;
-    const strokeCol = outlineOnly ? '#7A542E' : INK;
-    const strokeW = outlineOnly ? 4.4 : 4.2;
-    const dash = dashed ? '6 5' : undefined;
-
-    const renderBody = () => {
-      switch (shapeId) {
-        case 'circle':
-          return (
-            <Circle
-              cx="50"
-              cy="50"
-              r="36"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeDasharray={dash}
-            />
-          );
-        case 'square':
-          return (
-            <Rect
-              x="18"
-              y="18"
-              width="64"
-              height="64"
-              rx="6"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeDasharray={dash}
-            />
-          );
-        case 'triangle':
-          return (
-            <Polygon
-              points="50,14 86,82 14,82"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-        case 'rectangle':
-          return (
-            <Rect
-              x="10"
-              y="26"
-              width="80"
-              height="48"
-              rx="6"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeDasharray={dash}
-            />
-          );
-        case 'star':
-          return (
-            <Polygon
-              points="50,10 61,36 89,38 67,56 74,84 50,68 26,84 33,56 11,38 39,36"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-        case 'heart':
-          return (
-            <Path
-              d="M 50 84 C 45 79 14 58 14 35 C 14 21 25 13 36 13 C 43 13 48 17 50 22 C 52 17 57 13 64 13 C 75 13 86 21 86 35 C 86 58 55 79 50 84 Z"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-        case 'oval':
-          return (
-            <Ellipse
-              cx="50"
-              cy="50"
-              rx="26"
-              ry="39"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeDasharray={dash}
-            />
-          );
-        case 'diamond':
-          return (
-            <Polygon
-              points="50,10 80,50 50,90 20,50"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-        case 'crescent':
-          return (
-            <Path
-              d="M 65 14 C 39 14 20 31 20 52 C 20 74 39 88 64 86 C 72 85 78 82 82 77 C 60 80 43 66 43 49 C 43 33 52 21 65 14 Z"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-        case 'pentagon':
-          return (
-            <Polygon
-              points="50,12 86,39 72,83 28,83 14,39"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-        case 'hexagon':
-          return (
-            <Polygon
-              points="50,11 84,30.5 84,69.5 50,89 16,69.5 16,30.5"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-        case 'octagon':
-          return (
-            <Polygon
-              points="34,12 66,12 88,34 88,66 66,88 34,88 12,66 12,34"
-              fill={actualFill}
-              stroke={strokeCol}
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeDasharray={dash}
-            />
-          );
-      }
-    };
-
-    // Place cute smiling eyes comfortably inside each shape's visual center
-    const faceOffset =
-      shapeId === 'triangle'
-        ? { x: 0, y: 12 }
-        : shapeId === 'crescent'
-        ? { x: -12, y: 3 }
-        : shapeId === 'star'
-        ? { x: 0, y: 3 }
-        : shapeId === 'pentagon'
-        ? { x: 0, y: 4 }
-        : shapeId === 'heart'
-        ? { x: 0, y: -3 }
-        : { x: 0, y: 0 };
-
-    return (
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        {renderBody()}
-
-        {/* Subtle glossy wooden toy shine */}
-        {!outlineOnly && shapeId !== 'crescent' && (
-          <Ellipse
-            cx={shapeId === 'rectangle' ? 30 : 38}
-            cy={shapeId === 'triangle' ? 44 : 32}
-            rx={shapeId === 'oval' ? 4.5 : 7}
-            ry={shapeId === 'rectangle' ? 3.5 : 4.5}
-            fill="rgba(255,255,255,0.34)"
-          />
-        )}
-
-        {/* Friendly storybook face so each shape feels like an adorable wooden buddy */}
-        {!outlineOnly && showFace && (
-          shapeId === 'crescent' ? (
-            <G>
-              <Circle cx="27.5" cy="48.5" r="2.6" fill={INK} />
-              <Circle cx="36.5" cy="48.5" r="2.6" fill={INK} />
-              <Circle cx="26.8" cy="47.5" r="0.9" fill="#FFFFFF" />
-              <Circle cx="35.8" cy="47.5" r="0.9" fill="#FFFFFF" />
-              <Path
-                d="M 28.5 55 Q 32 59.5 36.5 55"
-                fill="none"
-                stroke={INK}
-                strokeWidth="2.6"
-                strokeLinecap="round"
-              />
-            </G>
-          ) : (
-            <G transform={`translate(${faceOffset.x}, ${faceOffset.y})`}>
-              <Circle cx="41.5" cy="46.5" r="3.2" fill={INK} />
-              <Circle cx="58.5" cy="46.5" r="3.2" fill={INK} />
-              <Circle cx="40.5" cy="45.3" r="1.1" fill="#FFFFFF" />
-              <Circle cx="57.5" cy="45.3" r="1.1" fill="#FFFFFF" />
-              <Ellipse cx="35.5" cy="52" rx="3.4" ry="2" fill="rgba(255,255,255,0.36)" />
-              <Ellipse cx="64.5" cy="52" rx="3.4" ry="2" fill="rgba(255,255,255,0.36)" />
-              <Path
-                d="M 43 54.5 Q 50 61.5 57 54.5"
-                fill="none"
-                stroke={INK}
-                strokeWidth="3.1"
-                strokeLinecap="round"
-              />
-            </G>
-          )
-        )}
-
-        {/* Optional countable golden corner dots shown in Shape Board Spotlight */}
-        {corners &&
-          corners.map(([cx, cy], i) => (
-            <Circle
-              key={i}
-              cx={cx}
-              cy={cy}
-              r="4.6"
-              fill="#FFE478"
-              stroke={INK}
-              strokeWidth="2.2"
-            />
-          ))}
-      </Svg>
-    );
-  }
-);
-
 interface ShapeChoiceCardProps {
   choice: ShapeChoice;
+  index: number;
+  isHuntMode: boolean;
   size: number;
   artSize: number;
   celebrated: boolean;
@@ -549,6 +191,8 @@ interface ShapeChoiceCardProps {
 
 const ShapeChoiceCard: React.FC<ShapeChoiceCardProps> = ({
   choice,
+  index,
+  isHuntMode,
   size,
   artSize,
   celebrated,
@@ -559,6 +203,30 @@ const ShapeChoiceCard: React.FC<ShapeChoiceCardProps> = ({
 }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const wobbleAnim = useRef(new Animated.Value(0)).current;
+  const bobAnim = useRef(new Animated.Value(0)).current;
+
+  // Staggered playful alive breathing bob so every shape buddy feels tactile & friendly
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(index * 190),
+        Animated.timing(bobAnim, {
+          toValue: -4,
+          duration: 1250 + index * 110,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(bobAnim, {
+          toValue: 0,
+          duration: 1250 + index * 110,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [bobAnim, index]);
 
   useEffect(() => {
     if (celebrated) {
@@ -594,6 +262,13 @@ const ShapeChoiceCard: React.FC<ShapeChoiceCardProps> = ({
   }, [wobbleTick, wobbleAnim]);
 
   const tapProps = makeInstantTapProps(onPress);
+  const huntPalette = BLOCK_PALETTES[choice.shape.defaultPaletteIdx];
+  const cardBg = isHuntMode ? '#FFFBF0' : choice.palette.lightBg;
+  const cardBorder = celebrated
+    ? COLORS.sunGold
+    : isHuntMode
+    ? huntPalette.border
+    : choice.palette.border;
 
   return (
     <Animated.View
@@ -604,14 +279,18 @@ const ShapeChoiceCard: React.FC<ShapeChoiceCardProps> = ({
       <Pressable
         onPress={tapProps.onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${choice.shape.name} shape`}
+        accessibilityLabel={
+          isHuntMode
+            ? `${choice.shape.realThing} shaped like a ${choice.shape.name}`
+            : `${choice.shape.name} shape`
+        }
         style={[
           styles.choiceCard,
           {
             width: size,
-            height: showLabel ? size + 16 : size,
-            backgroundColor: choice.palette.lightBg,
-            borderColor: celebrated ? COLORS.sunGold : choice.palette.border,
+            height: showLabel ? size + 18 : size,
+            backgroundColor: cardBg,
+            borderColor: cardBorder,
             borderRadius: size >= 168 ? 34 : 26,
           },
           celebrated && styles.choiceCardCelebrated,
@@ -620,21 +299,34 @@ const ShapeChoiceCard: React.FC<ShapeChoiceCardProps> = ({
         {...tapProps.webProps}
       >
         <View style={styles.choiceGloss} pointerEvents="none" />
-        <GeometricShapeSvg
-          shapeId={choice.shape.id}
-          size={artSize}
-          fill={choice.palette.fill}
-        />
+        <Animated.View style={{ transform: [{ translateY: bobAnim }] }}>
+          {isHuntMode ? (
+            <RealWorldShapeSvg
+              shapeId={choice.shape.id}
+              size={artSize}
+              showOutlineReveal={celebrated}
+            />
+          ) : (
+            <GeometricShapeSvg
+              shapeId={choice.shape.id}
+              size={artSize}
+              fill={choice.palette.fill}
+              wink={celebrated}
+              rotateDeg={choice.rotateDeg}
+            />
+          )}
+        </Animated.View>
         {showLabel && (
           <Text
             style={[
               styles.choiceLabelText,
-              { color: choice.palette.border },
-              size >= 168 && { fontSize: 20 },
+              { color: isHuntMode ? COLORS.woodDark : choice.palette.border },
+              size >= 168 && { fontSize: 18 },
             ]}
             numberOfLines={1}
+            adjustsFontSizeToFit
           >
-            {choice.shape.name}
+            {isHuntMode ? choice.shape.realThing : choice.shape.name}
           </Text>
         )}
         {burstTick && (
@@ -648,10 +340,10 @@ const ShapeChoiceCard: React.FC<ShapeChoiceCardProps> = ({
 };
 
 /**
- * Shape Safari — Geometric Shape Recognition Quiz + Interactive 12-Shape Sound Board:
- * Teaches Circle, Square, Triangle, Rectangle, Star, Heart, Oval, Diamond, Crescent,
- * Pentagon, Hexagon & Octagon with studio ElevenLabs narration, smart color rotation,
- * wrong-tap naming feedback, and countable corner dots!
+ * Shape Safari — Complete Preschool Geometric Shape Mastery Studio:
+ * - Mode 1: Find Shapes (3-tier Easy/Med/Hard quiz with color rotation, Hard orientation variety & gentle wrong-tap teaching)
+ * - Mode 2: Shape Hunt (match real-world objects like Pizza Slice, Stop Sign & Kite with golden geometric outline reveal!)
+ * - Mode 3: Shape Board (interactive 12-shape explorer with Count-the-Corners 1-2-3 voice walk, real-world twin & persistent Mastery Stars!)
  */
 export const ShapeSafariGame: React.FC = () => {
   const { addStar, collectSticker, goHome, getSavedDifficulty } = useApp();
@@ -661,8 +353,12 @@ export const ShapeSafariGame: React.FC = () => {
   const [difficulty, setDifficulty] = useState<Difficulty>(() =>
     getSavedDifficulty('shape-safari')
   );
+  const [mastery, setMastery] = useState<ShapeMasteryStore>(readShapeMastery);
+  const masteryRef = useRef(mastery);
+  masteryRef.current = mastery;
+
   const [round, setRound] = useState<ShapeRound>(() =>
-    buildShapeRound(getSavedDifficulty('shape-safari'))
+    buildShapeRound(getSavedDifficulty('shape-safari'), readShapeMastery(), undefined, 'play')
   );
   const [completed, setCompleted] = useState(0);
   const [celebratedId, setCelebratedId] = useState<GeometricShapeId | null>(null);
@@ -672,11 +368,16 @@ export const ShapeSafariGame: React.FC = () => {
   const [feedbackText, setFeedbackText] = useState<string | null>(null);
   const [won, setWon] = useState(false);
 
-  // Shape Board spotlight state
-  const [boardShape, setBoardShape] = useState<ShapeDef>(SHAPE_POOL[0]);
+  // Shape Board interactive spotlight & corner-counting state
+  const [boardShape, setBoardShape] = useState<ShapeDef>(SHAPE_POOL[2]); // Start on Triangle so Count Corners shines immediately!
   const [boardBurstTick, setBoardBurstTick] = useState<number | null>(null);
+  const [litCorners, setLitCorners] = useState(0);
+  const [isCountingCorners, setIsCountingCorners] = useState(false);
+  const [rimGlow, setRimGlow] = useState(false);
+  const [realOutlineReveal, setRealOutlineReveal] = useState(false);
   const spotlightScale = useRef(new Animated.Value(1)).current;
 
+  const roundHadMissRef = useRef(false);
   const lockRef = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -684,6 +385,13 @@ export const ShapeSafariGame: React.FC = () => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
   }, []);
+
+  const stopCornerCount = useCallback(() => {
+    clearTimers();
+    setLitCorners(0);
+    setIsCountingCorners(false);
+    setRimGlow(false);
+  }, [clearTimers]);
 
   useEffect(() => {
     return () => clearTimers();
@@ -694,7 +402,7 @@ export const ShapeSafariGame: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (mode !== 'play') return;
+    if (mode === 'board') return;
     const t = setTimeout(() => {
       speakPrompt(round.target);
     }, 340);
@@ -702,10 +410,11 @@ export const ShapeSafariGame: React.FC = () => {
     return () => clearTimeout(t);
   }, [mode, round.target, speakPrompt]);
 
-  const resetGame = useCallback(
-    (nextDiff: Difficulty = difficulty) => {
+  const resetQuiz = useCallback(
+    (nextDiff: Difficulty = difficulty, nextMode: 'play' | 'hunt' = mode === 'hunt' ? 'hunt' : 'play') => {
       clearTimers();
       lockRef.current = false;
+      roundHadMissRef.current = false;
       setCompleted(0);
       setCelebratedId(null);
       setBurstMap({});
@@ -713,46 +422,82 @@ export const ShapeSafariGame: React.FC = () => {
       setWhitMood('wave');
       setFeedbackText(null);
       setWon(false);
-      setRound(buildShapeRound(nextDiff));
+      setRound(buildShapeRound(nextDiff, masteryRef.current, undefined, nextMode));
     },
-    [clearTimers, difficulty]
+    [clearTimers, difficulty, mode]
   );
 
   const handleDifficultyChange = useCallback(
     (nextDiff: Difficulty) => {
       setDifficulty(nextDiff);
-      if (mode === 'play') {
-        resetGame(nextDiff);
+      if (mode !== 'board') {
+        resetQuiz(nextDiff, mode);
       }
     },
-    [mode, resetGame]
+    [mode, resetQuiz]
   );
 
   const handleSwitchMode = useCallback(
     (nextMode: ShapeMode) => {
       if (nextMode === mode) return;
-      clearTimers();
+      stopCornerCount();
       lockRef.current = false;
       soundEngine.unlock();
+      soundEngine.stopVoice();
       soundEngine.playPop();
       setMode(nextMode);
+      setRealOutlineReveal(false);
+
       if (nextMode === 'board') {
         setFeedbackText(null);
         soundEngine.speakWord('Shape Board!');
       } else {
-        resetGame(difficulty);
+        resetQuiz(difficulty, nextMode);
       }
     },
-    [clearTimers, difficulty, mode, resetGame]
+    [difficulty, mode, resetQuiz, stopCornerCount]
+  );
+
+  const updateMastery = useCallback(
+    (updater: (prev: ShapeMasteryStore) => ShapeMasteryStore) => {
+      setMastery((prev) => {
+        const next = updater(prev);
+        writeShapeMastery(next);
+        return next;
+      });
+    },
+    []
   );
 
   const handleChoiceTap = useCallback(
     (choice: ShapeChoice) => {
-      if (lockRef.current || won) return;
+      if (lockRef.current || won || mode === 'board') return;
       soundEngine.unlock();
 
       if (choice.shape.id === round.target.id) {
         lockRef.current = true;
+        const cleanFirstTry = !roundHadMissRef.current;
+        const hitBonus = difficulty === 3 ? 2 : 1;
+
+        if (cleanFirstTry) {
+          updateMastery((prev) => ({
+            hits: {
+              ...prev.hits,
+              [choice.shape.id]: (prev.hits[choice.shape.id] ?? 0) + hitBonus,
+            },
+            practiceQueue: prev.practiceQueue.filter((id) => id !== choice.shape.id),
+          }));
+        } else {
+          // Even after a miss, clear from urgent queue once they succeed on a later try? Keep 1 more review!
+          updateMastery((prev) => ({
+            ...prev,
+            hits: {
+              ...prev.hits,
+              [choice.shape.id]: prev.hits[choice.shape.id] ?? 0,
+            },
+          }));
+        }
+
         soundEngine.playNote(choice.shape.noteFreq);
         soundEngine.playMatch();
         soundEngine.speakWord(`Yes! ${choice.shape.name}!`);
@@ -760,7 +505,11 @@ export const ShapeSafariGame: React.FC = () => {
 
         setCelebratedId(choice.shape.id);
         setWhitMood('cheer');
-        setFeedbackText(`${choice.shape.name}! • ${choice.shape.clue}`);
+        setFeedbackText(
+          mode === 'hunt'
+            ? `${choice.shape.realThing} is a ${choice.shape.name}!`
+            : `${choice.shape.name}! • ${choice.shape.clue}`
+        );
         setBurstMap((prev) => ({ ...prev, [choice.shape.id]: Date.now() }));
 
         const nextDone = completed + 1;
@@ -771,39 +520,61 @@ export const ShapeSafariGame: React.FC = () => {
             soundEngine.playWin();
             addStar(1);
             setWon(true);
-          }, 1250);
+          }, 1350);
           timersRef.current.push(winT);
         } else {
           const nextT = setTimeout(() => {
             setCelebratedId(null);
             setWhitMood('wave');
             setFeedbackText(null);
+            roundHadMissRef.current = false;
             lockRef.current = false;
-            setRound(buildShapeRound(difficulty, round.target.id));
-          }, 1350);
+            setRound(
+              buildShapeRound(
+                difficulty,
+                masteryRef.current,
+                round.target.id,
+                mode
+              )
+            );
+          }, 1450);
           timersRef.current.push(nextT);
         }
       } else {
-        // Gentle educational redirect: name the tapped shape AND re-prompt the target shape!
+        // Gentle educational redirect + add target to spaced-repetition review queue!
+        roundHadMissRef.current = true;
+        updateMastery((prev) => ({
+          ...prev,
+          practiceQueue: prev.practiceQueue.includes(round.target.id)
+            ? prev.practiceQueue
+            : [...prev.practiceQueue, round.target.id].slice(-5),
+        }));
+
         soundEngine.playGentleBounce();
         soundEngine.speakWord(`${choice.shape.name}! Find the ${round.target.name}!`);
         setWobbleMap((prev) => ({
           ...prev,
           [choice.shape.id]: (prev[choice.shape.id] ?? 0) + 1,
         }));
-        setFeedbackText(`That’s a ${choice.shape.name}! Find the ${round.target.name}!`);
+        setFeedbackText(
+          mode === 'hunt'
+            ? `${choice.shape.realThing} is a ${choice.shape.name}! Find the ${round.target.name}!`
+            : `That’s a ${choice.shape.name}! Find the ${round.target.name}!`
+        );
       }
     },
-    [addStar, collectSticker, completed, difficulty, round.target, won]
+    [addStar, collectSticker, completed, difficulty, mode, round.target, updateMastery, won]
   );
 
   const handleBoardTileTap = useCallback(
     (shape: ShapeDef) => {
+      stopCornerCount();
       soundEngine.unlock();
       soundEngine.playNote(shape.noteFreq);
       soundEngine.speakWord(shape.name);
       collectSticker(shape.stickerAnimal);
       setBoardShape(shape);
+      setRealOutlineReveal(false);
       setBoardBurstTick(Date.now());
       spotlightScale.setValue(0.84);
       Animated.spring(spotlightScale, {
@@ -813,32 +584,95 @@ export const ShapeSafariGame: React.FC = () => {
         useNativeDriver: true,
       }).start();
     },
-    [collectSticker, spotlightScale]
+    [collectSticker, spotlightScale, stopCornerCount]
   );
 
+  /** Interactive Count-the-Corners 1-2-3... voice & sparkle animation on the Shape Board! */
+  const handleCountCorners = useCallback(() => {
+    stopCornerCount();
+    soundEngine.unlock();
+    const corners = boardShape.corners;
+
+    if (!corners || corners.length === 0) {
+      // Curved smooth shape (Circle, Oval, Heart, Crescent) -> trace glowing rim + sun chime!
+      setRimGlow(true);
+      setRealOutlineReveal(true);
+      setBoardBurstTick(Date.now());
+      soundEngine.playSunChime();
+      soundEngine.speakWord(boardShape.name);
+      const t = setTimeout(() => {
+        setRimGlow(false);
+      }, 1300);
+      timersRef.current.push(t);
+      return;
+    }
+
+    setIsCountingCorners(true);
+    setLitCorners(0);
+    const stepMs = 540;
+
+    corners.forEach((_, idx) => {
+      const t = setTimeout(() => {
+        setLitCorners(idx + 1);
+        soundEngine.playNote(COUNT_NOTES[idx % COUNT_NOTES.length]);
+        const word = COUNT_WORDS[idx];
+        if (word) {
+          soundEngine.speakWord(word);
+        }
+      }, idx * stepMs + 80);
+      timersRef.current.push(t);
+    });
+
+    const finishT = setTimeout(() => {
+      setIsCountingCorners(false);
+      setBoardBurstTick(Date.now());
+      setRealOutlineReveal(true);
+      soundEngine.playMatch();
+      soundEngine.speakWord(`Yes! ${boardShape.name}!`);
+      spotlightScale.setValue(0.92);
+      Animated.spring(spotlightScale, {
+        toValue: 1,
+        friction: 4,
+        tension: 170,
+        useNativeDriver: true,
+      }).start();
+    }, corners.length * stepMs + 340);
+    timersRef.current.push(finishT);
+  }, [boardShape, spotlightScale, stopCornerCount]);
+
+  const handleTapRealTwin = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.playSunChime();
+    soundEngine.speakWord(boardShape.name);
+    setRealOutlineReveal((prev) => !prev);
+    setBoardBurstTick(Date.now());
+  }, [boardShape.name]);
+
+  const isHuntMode = mode === 'hunt';
   const choiceCount = round.choices.length;
   const isPhoneFourGrid = !isTablet && choiceCount === 4;
   const cardSize = isTabletLandscape
     ? choiceCount <= 2
-      ? 220
+      ? 216
       : choiceCount === 3
-      ? 194
-      : 168
+      ? 190
+      : 164
     : isTablet
     ? choiceCount <= 2
-      ? 230
+      ? 224
       : choiceCount === 3
-      ? 186
-      : 174
+      ? 182
+      : 170
     : choiceCount === 2
-    ? Math.min(164, Math.floor((width - 48) / 2))
+    ? Math.min(162, Math.floor((width - 48) / 2))
     : choiceCount === 3
-    ? Math.min(114, Math.floor((width - 44) / 3))
-    : Math.min(156, Math.floor((width - 46) / 2));
+    ? Math.min(112, Math.floor((width - 44) / 3))
+    : Math.min(152, Math.floor((width - 46) / 2));
 
   const artSize = Math.round(cardSize * 0.72);
   const showCardLabels = difficulty === 1;
   const boardPalette = BLOCK_PALETTES[boardShape.defaultPaletteIdx];
+  const masteredCount = SHAPE_POOL.filter((s) => isShapeMastered(mastery, s.id)).length;
 
   return (
     <View style={styles.container}>
@@ -852,17 +686,21 @@ export const ShapeSafariGame: React.FC = () => {
       </View>
 
       <GameHeader
-        totalSteps={mode === 'play' ? ROUNDS_TO_WIN : 0}
-        completedSteps={mode === 'play' ? completed : 0}
-        centerTitle={mode === 'board' ? 'Shape Board' : undefined}
+        totalSteps={mode !== 'board' ? ROUNDS_TO_WIN : 0}
+        completedSteps={mode !== 'board' ? completed : 0}
+        centerTitle={
+          mode === 'board'
+            ? `Shape Board • ${masteredCount}/${SHAPE_POOL.length}`
+            : undefined
+        }
         centerIcon={mode === 'board' ? 'star' : undefined}
-        difficulty={mode === 'play' ? difficulty : undefined}
-        onDifficultyChange={mode === 'play' ? handleDifficultyChange : undefined}
+        difficulty={mode !== 'board' ? difficulty : undefined}
+        onDifficultyChange={mode !== 'board' ? handleDifficultyChange : undefined}
       />
 
-      {/* Mode Switcher: Find Shapes (Quiz) vs Shape Board (Free-Play Explorer) */}
+      {/* 3-Mode Pill Switcher: Find Shapes | Shape Hunt (Real-World!) | Shape Board */}
       <View style={styles.modeSwitchWrap}>
-        <View style={styles.modePillBar}>
+        <View style={[styles.modePillBar, !isTablet && styles.modePillBarPhone]}>
           <TactileButton
             onPress={() => handleSwitchMode('play')}
             accessibilityLabel="Find Shapes quiz mode"
@@ -870,17 +708,45 @@ export const ShapeSafariGame: React.FC = () => {
             <View
               style={[
                 styles.modeBtn,
+                !isTablet && styles.modeBtnPhone,
                 mode === 'play' && styles.modeBtnActive,
               ]}
             >
-              <StoryIcon name="target" size={16} color={COLORS.woodDark} />
+              <StoryIcon name="target" size={isTablet ? 16 : 13} color={COLORS.woodDark} />
               <Text
                 style={[
                   styles.modeBtnText,
+                  !isTablet && styles.modeBtnTextPhone,
                   mode === 'play' && styles.modeBtnTextActive,
                 ]}
+                numberOfLines={1}
               >
                 Find Shapes
+              </Text>
+            </View>
+          </TactileButton>
+
+          <TactileButton
+            onPress={() => handleSwitchMode('hunt')}
+            accessibilityLabel="Shape Hunt real-world objects mode"
+          >
+            <View
+              style={[
+                styles.modeBtn,
+                !isTablet && styles.modeBtnPhone,
+                mode === 'hunt' && styles.modeBtnActive,
+              ]}
+            >
+              <StoryIcon name="sparkle" size={isTablet ? 16 : 13} color={COLORS.woodDark} />
+              <Text
+                style={[
+                  styles.modeBtnText,
+                  !isTablet && styles.modeBtnTextPhone,
+                  mode === 'hunt' && styles.modeBtnTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                Shape Hunt
               </Text>
             </View>
           </TactileButton>
@@ -892,15 +758,18 @@ export const ShapeSafariGame: React.FC = () => {
             <View
               style={[
                 styles.modeBtn,
+                !isTablet && styles.modeBtnPhone,
                 mode === 'board' && styles.modeBtnActive,
               ]}
             >
-              <StoryIcon name="speaker" size={16} color={COLORS.woodDark} />
+              <StoryIcon name="speaker" size={isTablet ? 16 : 13} color={COLORS.woodDark} />
               <Text
                 style={[
                   styles.modeBtnText,
+                  !isTablet && styles.modeBtnTextPhone,
                   mode === 'board' && styles.modeBtnTextActive,
                 ]}
+                numberOfLines={1}
               >
                 Shape Board
               </Text>
@@ -909,18 +778,13 @@ export const ShapeSafariGame: React.FC = () => {
         </View>
       </View>
 
-      {mode === 'play' ? (
-        <View
-          style={[
-            styles.playArea,
-            isTablet && styles.playAreaTablet,
-          ]}
-        >
+      {mode !== 'board' ? (
+        <View style={[styles.playArea, isTablet && styles.playAreaTablet]}>
           {/* Whit + Spoken Shape Prompt Ribbon */}
           <View style={styles.promptStage}>
             <WhitMascot
               mood={whitMood}
-              size={isTablet ? 116 : 86}
+              size={isTablet ? 114 : 84}
               interactive
               onPress={() => {
                 soundEngine.unlock();
@@ -948,14 +812,18 @@ export const ShapeSafariGame: React.FC = () => {
                       shapeId={round.target.id}
                       size={isTablet ? 52 : 40}
                       fill={BLOCK_PALETTES[round.target.defaultPaletteIdx].fill}
-                      outlineOnly={difficulty === 2}
+                      outlineOnly={difficulty === 2 || isHuntMode}
                       dashed={difficulty === 2}
                       showFace={false}
                     />
                   </View>
                 ) : (
                   <View style={styles.speakerMedallion}>
-                    <StoryIcon name="speaker" size={isTablet ? 24 : 20} color="#5C3404" />
+                    <StoryIcon
+                      name="speaker"
+                      size={isTablet ? 24 : 20}
+                      color="#5C3404"
+                    />
                   </View>
                 )}
 
@@ -966,7 +834,7 @@ export const ShapeSafariGame: React.FC = () => {
                       isTablet && { fontSize: 13 },
                     ]}
                   >
-                    TAP TO HEAR AGAIN
+                    {isHuntMode ? 'WHICH REAL OBJECT?' : 'TAP TO HEAR AGAIN'}
                   </Text>
                   <Text
                     style={[
@@ -992,14 +860,14 @@ export const ShapeSafariGame: React.FC = () => {
                   celebratedId && styles.feedbackPillWin,
                 ]}
               >
-                <Text style={styles.feedbackText} numberOfLines={1}>
+                <Text style={styles.feedbackText} numberOfLines={1} adjustsFontSizeToFit>
                   {feedbackText}
                 </Text>
               </View>
             )}
           </View>
 
-          {/* Wooden Shape Choice Cards */}
+          {/* Wooden Shape Blocks OR Real-World Shape Hunt Cards */}
           <View
             style={[
               styles.choicesRow,
@@ -1007,10 +875,12 @@ export const ShapeSafariGame: React.FC = () => {
               isTablet && { gap: 20 },
             ]}
           >
-            {round.choices.map((choice) => (
+            {round.choices.map((choice, idx) => (
               <ShapeChoiceCard
-                key={`${round.target.id}-${choice.shape.id}-${completed}`}
+                key={`${mode}-${round.target.id}-${choice.shape.id}-${completed}`}
                 choice={choice}
+                index={idx}
+                isHuntMode={isHuntMode}
                 size={cardSize}
                 artSize={artSize}
                 celebrated={celebratedId === choice.shape.id}
@@ -1023,7 +893,7 @@ export const ShapeSafariGame: React.FC = () => {
           </View>
         </View>
       ) : (
-        /* SHAPE BOARD: Free-Play Tap-to-Hear Explorer for all 12 Shapes */
+        /* SHAPE BOARD: Interactive 12-Shape Sound Board + Count Corners + Real-World Twin + Mastery Stars! */
         <ScrollView
           style={{ flex: 1, width: '100%' }}
           contentContainerStyle={[
@@ -1032,85 +902,141 @@ export const ShapeSafariGame: React.FC = () => {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Big Interactive Spotlight Card with Countable Corner Dots */}
-          <TactileButton
-            onPress={() => handleBoardTileTap(boardShape)}
-            accessibilityLabel={`Hear ${boardShape.name}: ${boardShape.clue}`}
-            style={{ width: '100%' }}
-          >
-            <View
-              style={[
-                styles.spotlightCard,
-                {
-                  backgroundColor: boardPalette.lightBg,
-                  borderColor: boardPalette.border,
-                },
-                isTablet && styles.spotlightCardTablet,
-              ]}
-            >
-              <Animated.View
-                style={[
-                  styles.spotlightShapeWrap,
-                  { transform: [{ scale: spotlightScale }] },
-                ]}
-              >
-                <GeometricShapeSvg
-                  shapeId={boardShape.id}
-                  size={isTablet ? 124 : 96}
-                  fill={boardPalette.fill}
-                  corners={boardShape.corners}
-                />
-                {boardBurstTick && (
-                  <View style={styles.burstOverlay} pointerEvents="none">
-                    <SnapBurst key={boardBurstTick} size={isTablet ? 132 : 104} />
-                  </View>
-                )}
-              </Animated.View>
-
-              <View style={styles.spotlightCopy}>
-                <View style={styles.spotlightTitleRow}>
-                  <StoryIcon name="speaker" size={isTablet ? 22 : 18} color={boardPalette.border} />
-                  <Text
-                    style={[
-                      styles.spotlightName,
-                      { color: boardPalette.border },
-                      isTablet && { fontSize: 34 },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                  >
-                    {boardShape.name}
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    styles.spotlightClue,
-                    isTablet && { fontSize: 18 },
-                  ]}
-                >
-                  {boardShape.clue}
-                </Text>
-                {boardShape.corners && (
-                  <View style={styles.cornerPill}>
-                    <Text style={styles.cornerPillText}>
-                      Count the {boardShape.corners.length} golden corners!
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          </TactileButton>
-
-          {/* 12-Shape Wooden Tile Grid */}
+          {/* Upgraded Dual Spotlight Card */}
           <View
             style={[
-              styles.boardGrid,
-              isTablet && { gap: 14 },
+              styles.spotlightCard,
+              {
+                backgroundColor: boardPalette.lightBg,
+                borderColor: boardPalette.border,
+              },
+              isTablet && styles.spotlightCardTablet,
             ]}
           >
+            {/* Left: Big Interactive Geometric Shape (tap to count corners or shine rim!) */}
+            <Pressable
+              onPress={handleCountCorners}
+              accessibilityRole="button"
+              accessibilityLabel={`Count ${boardShape.name} corners and hear name`}
+              style={styles.spotlightShapeWrap}
+            >
+              <Animated.View style={{ transform: [{ scale: spotlightScale }] }}>
+                <GeometricShapeSvg
+                  shapeId={boardShape.id}
+                  size={isTablet ? 118 : 88}
+                  fill={boardPalette.fill}
+                  wink={isCountingCorners || rimGlow}
+                  corners={boardShape.corners}
+                  litCorners={litCorners}
+                  glowRim={rimGlow}
+                />
+              </Animated.View>
+              {boardBurstTick && (
+                <View style={styles.burstOverlay} pointerEvents="none">
+                  <SnapBurst key={boardBurstTick} size={isTablet ? 126 : 96} />
+                </View>
+              )}
+            </Pressable>
+
+            {/* Center: Shape Name, Clue & Interactive Count-Corners Button */}
+            <View style={styles.spotlightCopy}>
+              <Pressable
+                onPress={() => {
+                  soundEngine.unlock();
+                  soundEngine.playNote(boardShape.noteFreq);
+                  soundEngine.speakWord(boardShape.name);
+                }}
+                style={styles.spotlightTitleRow}
+              >
+                <StoryIcon
+                  name="speaker"
+                  size={isTablet ? 21 : 17}
+                  color={boardPalette.border}
+                />
+                <Text
+                  style={[
+                    styles.spotlightName,
+                    { color: boardPalette.border },
+                    isTablet && { fontSize: 32 },
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {boardShape.name}
+                </Text>
+                {isShapeMastered(mastery, boardShape.id) && (
+                  <StarIcon size={isTablet ? 22 : 18} filled />
+                )}
+              </Pressable>
+
+              <Text
+                style={[styles.spotlightClue, isTablet && { fontSize: 16.5 }]}
+                numberOfLines={2}
+              >
+                {boardShape.clue}
+              </Text>
+
+              <TactileButton
+                onPress={handleCountCorners}
+                accessibilityLabel={
+                  boardShape.corners
+                    ? `Count all ${boardShape.corners.length} corners of ${boardShape.name}`
+                    : `Trace ${boardShape.name} outline`
+                }
+                style={{ alignSelf: 'flex-start', marginTop: 4 }}
+              >
+                <View
+                  style={[
+                    styles.countCornersBtn,
+                    (isCountingCorners || rimGlow) && styles.countCornersBtnActive,
+                  ]}
+                >
+                  <StoryIcon name="sparkle" size={13} color={COLORS.woodDark} />
+                  <Text style={styles.countCornersBtnText}>
+                    {boardShape.corners
+                      ? isCountingCorners
+                        ? `Counting... ${litCorners}/${boardShape.corners.length}`
+                        : `Count ${boardShape.corners.length} ${
+                            boardShape.id === 'star' ? 'Points' : 'Corners'
+                          }!`
+                      : 'Trace Shape!'}
+                  </Text>
+                </View>
+              </TactileButton>
+            </View>
+
+            {/* Right: Real-World Twin Mini-Card (tap to reveal golden geometric outline!) */}
+            <Pressable
+              onPress={handleTapRealTwin}
+              accessibilityRole="button"
+              accessibilityLabel={`See ${boardShape.realThing} shape outline`}
+              style={[
+                styles.realTwinCard,
+                { borderColor: boardPalette.border },
+                isTablet && styles.realTwinCardTablet,
+              ]}
+            >
+              <RealWorldShapeSvg
+                shapeId={boardShape.id}
+                size={isTablet ? 70 : 54}
+                showOutlineReveal={realOutlineReveal}
+              />
+              <Text
+                style={[styles.realTwinLabel, isTablet && { fontSize: 12 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {boardShape.realThing}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* 12-Shape Wooden Tile Grid with Persistent Gold Mastery Stars */}
+          <View style={[styles.boardGrid, isTablet && { gap: 14 }]}>
             {SHAPE_POOL.map((shape) => {
               const pal = BLOCK_PALETTES[shape.defaultPaletteIdx];
               const isSelected = boardShape.id === shape.id;
+              const mastered = isShapeMastered(mastery, shape.id);
               const tileW = isTabletLandscape
                 ? '23.2%'
                 : isTablet
@@ -1121,7 +1047,7 @@ export const ShapeSafariGame: React.FC = () => {
                   key={shape.id}
                   onPress={() => handleBoardTileTap(shape)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Tap ${shape.name}`}
+                  accessibilityLabel={`Tap ${shape.name}${mastered ? ', mastered' : ''}`}
                   style={[
                     styles.boardTile,
                     {
@@ -1130,19 +1056,27 @@ export const ShapeSafariGame: React.FC = () => {
                       borderColor: isSelected ? COLORS.woodDark : pal.border,
                     },
                     isSelected && styles.boardTileActive,
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as unknown as object) : null,
+                    Platform.OS === 'web'
+                      ? ({ cursor: 'pointer' } as unknown as object)
+                      : null,
                   ]}
                 >
+                  {mastered && (
+                    <View style={styles.masteryBadgeCorner} pointerEvents="none">
+                      <StarIcon size={isTablet ? 18 : 15} filled />
+                    </View>
+                  )}
                   <GeometricShapeSvg
                     shapeId={shape.id}
-                    size={isTablet ? 68 : 54}
+                    size={isTablet ? 64 : 52}
                     fill={pal.fill}
+                    wink={isSelected}
                   />
                   <Text
                     style={[
                       styles.boardTileName,
                       { color: pal.border },
-                      isTablet && { fontSize: 16 },
+                      isTablet && { fontSize: 15.5 },
                     ]}
                     numberOfLines={1}
                     adjustsFontSizeToFit
@@ -1158,7 +1092,9 @@ export const ShapeSafariGame: React.FC = () => {
 
       <CelebrationOverlay
         visible={won}
-        onPlayAgain={() => resetGame(difficulty)}
+        onPlayAgain={() =>
+          resetQuiz(difficulty, mode === 'hunt' ? 'hunt' : 'play')
+        }
         onHome={goHome}
       />
     </View>
@@ -1181,13 +1117,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 4,
     paddingBottom: 6,
+    paddingHorizontal: 8,
     zIndex: 20,
   },
   modePillBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255, 249, 234, 0.92)',
+    gap: 5,
+    backgroundColor: 'rgba(255, 249, 234, 0.94)',
     borderRadius: 999,
     borderWidth: 2.5,
     borderColor: '#C59A5E',
@@ -1198,13 +1135,22 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
+  modePillBarPhone: {
+    gap: 3,
+    padding: 3,
+  },
   modeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 999,
+  },
+  modeBtnPhone: {
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6.5,
   },
   modeBtnActive: {
     backgroundColor: '#F7CE52',
@@ -1215,6 +1161,9 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '800',
     color: COLORS.inkMuted,
+  },
+  modeBtnTextPhone: {
+    fontSize: 12,
   },
   modeBtnTextActive: {
     color: COLORS.woodDark,
@@ -1240,20 +1189,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
     width: '100%',
   },
   promptCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 9,
     backgroundColor: 'rgba(255, 250, 238, 0.96)',
-    borderRadius: 26,
+    borderRadius: 24,
     borderWidth: 3.5,
     borderColor: COLORS.woodDark,
     borderBottomWidth: 7,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
     shadowColor: '#4A3525',
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.2,
@@ -1267,9 +1216,9 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   promptCueBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 15,
     backgroundColor: '#FFF5D6',
     borderWidth: 2,
     borderColor: '#D6AE5E',
@@ -1277,9 +1226,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   speakerMedallion: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#FFE07A',
     borderWidth: 2.5,
     borderColor: '#A66E14',
@@ -1291,13 +1240,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   promptEyebrow: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
     color: '#9A6826',
   },
   promptTitle: {
-    fontSize: 21,
+    fontSize: 18,
     fontWeight: '900',
     color: COLORS.woodDark,
   },
@@ -1305,23 +1254,26 @@ const styles = StyleSheet.create({
     minHeight: 34,
     alignItems: 'center',
     justifyContent: 'center',
+    width: '100%',
   },
   feedbackPill: {
     backgroundColor: 'rgba(255, 249, 232, 0.94)',
     borderRadius: 999,
     borderWidth: 2,
     borderColor: '#C59A5E',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 6,
+    maxWidth: '96%',
   },
   feedbackPillWin: {
     backgroundColor: '#FFF0B8',
     borderColor: '#C68A18',
   },
   feedbackText: {
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '900',
     color: COLORS.woodDark,
+    textAlign: 'center',
   },
   choicesRow: {
     flexDirection: 'row',
@@ -1363,9 +1315,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.45)',
   },
   choiceLabelText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
     marginTop: 2,
+    textAlign: 'center',
   },
   burstOverlay: {
     position: 'absolute',
@@ -1382,22 +1335,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 6,
     paddingBottom: 28,
-    gap: 14,
+    gap: 12,
   },
   boardScrollContentTablet: {
-    maxWidth: 900,
+    maxWidth: 920,
     paddingHorizontal: 28,
-    gap: 18,
+    gap: 16,
   },
   spotlightCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    borderRadius: 28,
+    gap: 10,
+    borderRadius: 26,
     borderWidth: 4,
     borderBottomWidth: 8,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
     shadowColor: '#4A3525',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
@@ -1406,9 +1359,9 @@ const styles = StyleSheet.create({
   },
   spotlightCardTablet: {
     borderRadius: 34,
-    paddingVertical: 18,
-    paddingHorizontal: 24,
-    gap: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 22,
+    gap: 20,
   },
   spotlightShapeWrap: {
     alignItems: 'center',
@@ -1417,37 +1370,70 @@ const styles = StyleSheet.create({
   },
   spotlightCopy: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   spotlightTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   spotlightName: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '900',
     flexShrink: 1,
   },
   spotlightClue: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '800',
     color: COLORS.woodDark,
   },
-  cornerPill: {
-    alignSelf: 'flex-start',
-    marginTop: 3,
-    backgroundColor: 'rgba(255, 252, 240, 0.9)',
+  countCornersBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F7CE52',
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: '#C59A5E',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    borderWidth: 2,
+    borderColor: COLORS.woodDark,
+    borderBottomWidth: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
   },
-  cornerPillText: {
+  countCornersBtnActive: {
+    backgroundColor: '#FFE88A',
+  },
+  countCornersBtnText: {
     fontSize: 11.5,
-    fontWeight: '800',
-    color: '#7A5424',
+    fontWeight: '900',
+    color: COLORS.woodDark,
+  },
+  realTwinCard: {
+    width: 78,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    backgroundColor: '#FFFDF6',
+    borderRadius: 18,
+    borderWidth: 2.5,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    shadowColor: '#4A3525',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+  realTwinCardTablet: {
+    width: 106,
+    borderRadius: 22,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+  },
+  realTwinLabel: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: COLORS.woodDark,
+    textAlign: 'center',
   },
   boardGrid: {
     flexDirection: 'row',
@@ -1463,8 +1449,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 3,
     borderBottomWidth: 6,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: 6,
+    position: 'relative',
     shadowColor: '#4A3525',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
@@ -1474,6 +1461,12 @@ const styles = StyleSheet.create({
   boardTileActive: {
     transform: [{ scale: 1.04 }],
     borderWidth: 3.5,
+  },
+  masteryBadgeCorner: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    zIndex: 6,
   },
   boardTileName: {
     fontSize: 13.5,
