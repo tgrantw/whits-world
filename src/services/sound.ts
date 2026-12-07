@@ -207,6 +207,8 @@ class SoundEngine {
       needed.push('letters');
     } else if (gameId === 'trace-trail') {
       needed.push('letters', 'numbers');
+    } else if (gameId === 'shape-safari') {
+      needed.push('shapes');
     }
 
     const ctx = this.ctx;

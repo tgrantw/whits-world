@@ -32,6 +32,7 @@ import { JungleMusicGame } from './src/games/JungleMusicGame';
 import { JunglePicnicGame } from './src/games/JunglePicnicGame';
 import { LetterSafariGame } from './src/games/LetterSafariGame';
 import { LineMatchGame } from './src/games/LineMatchGame';
+import { ShapeSafariGame } from './src/games/ShapeSafariGame';
 import { ShapeSorterGame } from './src/games/ShapeSorterGame';
 import { SizeSorterGame } from './src/games/SizeSorterGame';
 import { TraceTrailGame } from './src/games/TraceTrailGame';
@@ -103,6 +104,8 @@ const RootNavigator: React.FC = () => {
 
   const renderScreen = () => {
     switch (activeGame) {
+      case 'shape-safari':
+        return <ShapeSafariGame />;
       case 'shape-sorter':
         return <ShapeSorterGame />;
       case 'jungle-jigsaw':

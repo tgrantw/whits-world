@@ -104,4 +104,5 @@ export const STORYBOOK_GAME_ICONS: Record<GameId, ImageSourcePropType> = {
   'baby-match': require('../../assets/images/game-icon-baby-match.jpg') as ImageSourcePropType,
   'size-sorter': require('../../assets/images/game-icon-size-sorter.jpg') as ImageSourcePropType,
   'arctic-catch': require('../../assets/images/game-icon-arctic-catch.jpg') as ImageSourcePropType,
+  'shape-safari': require('../../assets/images/game-icon-shape-safari.jpg') as ImageSourcePropType,
 };

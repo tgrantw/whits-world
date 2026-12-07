@@ -145,8 +145,8 @@ export const PaywallModal: React.FC = () => {
       },
       {
         icon: 'puzzle',
-        label: 'Puzzles',
-        active: Boolean((bg['shape-sorter'] || 0) + (bg['jungle-jigsaw'] || 0) + (bg['size-sorter'] || 0) + (bg['baby-match'] || 0) + (bg['animal-peekaboo'] || 0) > 0),
+        label: 'Shapes & Puzzles',
+        active: Boolean((bg['shape-safari'] || 0) + (bg['shape-sorter'] || 0) + (bg['jungle-jigsaw'] || 0) + (bg['size-sorter'] || 0) + (bg['baby-match'] || 0) + (bg['animal-peekaboo'] || 0) > 0),
       },
       {
         icon: 'music',

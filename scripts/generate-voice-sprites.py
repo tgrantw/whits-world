@@ -678,6 +678,30 @@ def build_sprite_specs() -> dict[str, list[tuple[str, str]]]:
         sprites["story"].append((key_src, spoken))
     sprites["story"].append(STORYBOOK_FINALE_CLIP)
 
+    # --- SHAPES: Shape Safari recognition quiz & Shape Board ---
+    sprites["shapes"] = [
+        ("Shape Safari!", "[excited] Shape Safari!"),
+        ("Shape Board!", "[warmly] Shape Board!"),
+    ]
+    shape_names = [
+        "Circle",
+        "Square",
+        "Triangle",
+        "Rectangle",
+        "Star",
+        "Heart",
+        "Oval",
+        "Diamond",
+        "Crescent",
+        "Pentagon",
+        "Hexagon",
+        "Octagon",
+    ]
+    for sh in shape_names:
+        sprites["shapes"].append((sh, f"{sh}!"))
+        sprites["shapes"].append((f"Find the {sh}!", f"[warmly] Find the {sh.lower()}!"))
+        sprites["shapes"].append((f"Yes! {sh}!", f"[excited] Yes! {sh}!"))
+
     # Deduplicate across sprites preserving first occurrence
     global_seen: set[str] = set()
     deduped: dict[str, list[tuple[str, str]]] = {}
@@ -1228,8 +1252,30 @@ async def run_preview(cfg: TTSConfig, specs: dict[str, list[tuple[str, str]]]) -
     print("If you love it, re-run without --preview to build all 442 game clips!")
 
 
-async def run_full_build(cfg: TTSConfig, specs: dict[str, list[tuple[str, str]]]) -> None:
-    total = sum(len(v) for v in specs.values())
+async def run_full_build(
+    cfg: TTSConfig,
+    specs: dict[str, list[tuple[str, str]]],
+    only_sprite: Optional[str] = None,
+) -> None:
+    target_specs = specs
+    manifest: dict[str, tuple[str, float, float]] = {}
+
+    if only_sprite:
+        if only_sprite not in specs:
+            raise ValueError(f"Unknown sprite bank {only_sprite!r}. Choose from {list(specs.keys())}")
+        target_specs = {only_sprite: specs[only_sprite]}
+        # Load existing manifest entries from all other banks so we preserve them untouched
+        if MANIFEST_OUT.exists():
+            existing_txt = MANIFEST_OUT.read_text(encoding="utf-8")
+            for m in re.finditer(
+                r'"([^"]+)":\s*\[\'([a-z]+)\',\s*([0-9.]+),\s*([0-9.]+)\]',
+                existing_txt,
+            ):
+                k, sid, st, du = m.group(1), m.group(2), float(m.group(3)), float(m.group(4))
+                if sid != only_sprite:
+                    manifest[k] = (sid, st, du)
+
+    total = sum(len(v) for v in target_specs.values())
     print(
         f"Synthesizing {total} clips with {cfg.provider} "
         f"(model={cfg.model}, voice={cfg.voice}, {SAMPLE_RATE}Hz @ {cfg.bitrate})..."
@@ -1242,9 +1288,8 @@ async def run_full_build(cfg: TTSConfig, specs: dict[str, list[tuple[str, str]]]
 
     sem = asyncio.Semaphore(cfg.concurrency)
     progress = [0]
-    manifest: dict[str, tuple[str, float, float]] = {}
 
-    for sprite_id, items in specs.items():
+    for sprite_id, items in target_specs.items():
         tasks = [
             synthesize_clip(cfg, sem, k, spoken, progress=progress, total_count=total)
             for k, spoken in items
@@ -1264,7 +1309,7 @@ async def run_full_build(cfg: TTSConfig, specs: dict[str, list[tuple[str, str]]]
         " * Each entry maps a normalized spoken phrase -> [spriteId, startSec, durationSec].",
         " */",
         "",
-        "export type VoiceSpriteId = 'core' | 'colors' | 'numbers' | 'letters' | 'story';",
+        "export type VoiceSpriteId = 'core' | 'colors' | 'numbers' | 'letters' | 'story' | 'shapes';",
         "",
         "export const VOICE_SPRITE_URLS: Record<VoiceSpriteId, string> = {",
         "  core: './audio/voice-core.mp3',",
@@ -1272,6 +1317,7 @@ async def run_full_build(cfg: TTSConfig, specs: dict[str, list[tuple[str, str]]]
         "  numbers: './audio/voice-numbers.mp3',",
         "  letters: './audio/voice-letters.mp3',",
         "  story: './audio/voice-story.mp3',",
+        "  shapes: './audio/voice-shapes.mp3',",
         "};",
         "",
         "export type VoiceClipRef = readonly [sprite: VoiceSpriteId, start: number, duration: number];",
@@ -1334,6 +1380,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pitch", default=DEFAULT_EDGE_PITCH, help="Edge TTS pitch (default: +2Hz).")
     parser.add_argument("--concurrency", type=int, default=None, help="Max concurrent TTS requests.")
     parser.add_argument(
+        "--only-sprite",
+        default=None,
+        help="Generate & merge only one sprite bank (e.g. 'shapes') while preserving all other banks.",
+    )
+    parser.add_argument(
         "--preview",
         action="store_true",
         help="Generate an 8-clip audition file (scripts/voice-preview.mp3) before building all 442 clips.",
@@ -1388,7 +1439,7 @@ async def main() -> None:
     if args.preview:
         await run_preview(cfg, specs)
     else:
-        await run_full_build(cfg, specs)
+        await run_full_build(cfg, specs, only_sprite=args.only_sprite)
 
 
 if __name__ == "__main__":

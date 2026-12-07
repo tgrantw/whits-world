@@ -24,7 +24,8 @@ export type GameId =
   | 'letter-line-match'
   | 'trace-trail'
   | 'zoo-playground'
-  | 'zoo-band';
+  | 'zoo-band'
+  | 'shape-safari';
 
 export interface GameMeta {
   id: GameId;
@@ -131,6 +132,19 @@ export const COLORS = {
  * Interleaved thoughtfully so top rows highlight both Free favorites and Daily Free Try showcases.
  */
 export const GAMES: GameMeta[] = [
+  {
+    id: 'shape-safari',
+    title: 'Shape Safari',
+    subtitle: 'Learn 12 shapes!',
+    benefit: 'Geometric shape names, Find Quiz & 12-shape Sound Board',
+    category: 'learn',
+    isFree: true,
+    plaqueBg: '#C8E6FF',
+    plaqueInner: '#F3FAFF',
+    plaqueBorder: '#246EA8',
+    accent: '#2B8BE6',
+    leafTint: '#599852',
+  },
   {
     id: 'zoo-coloring',
     title: 'Zoo Coloring',
